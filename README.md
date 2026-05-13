@@ -76,7 +76,3 @@ gcc main.c graph.c data.c cost.c dijkstra_array.c dijkstra_heap.c heap.c result.
 
 ./akilli_rota
 ```
-
-## Teslim Notu
-
-Final teslimde kaynak kodlarla birlikte tek ana calistirilabilir dosya olarak akilli_rota.exe kullanilmalidir. Ara derleme dosyalari (*.o) ve test amacli eski exe dosyalari teslim paketine dahil edilmeyebilir.
