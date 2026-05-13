@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Akilli Rota Simulasyonu</title>
+    <link rel="stylesheet" href="map_viewer.css">
+</head>
+<body>
+    <main class="sim-shell">
+        <header class="command-bar">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <img src="AkilliRotaSimulasyonuLogo.png" alt="">
+                </div>
+                <div>
+                    <h1>Akilli Rota Simulasyonu</h1>
+                    <p>Agirlikli Dijkstra Algoritma Gorsellestiricisi</p>
+                </div>
+            </div>
+
+            <div class="command-status" aria-live="polite">
+                <span class="status-chip mode" id="modeChip">FASTEST<br><small>En Hizli</small></span>
+                <span class="status-chip state" id="stateChip">SIMULASYON HAZIR<br><small>Beklemede</small></span>
+                <span class="status-chip" id="stepChip">ADIM<br><small>0 / 0</small></span>
+                <span class="status-chip" id="timeChip">SURE<br><small>00:00:00</small></span>
+            </div>
+
+            <div class="header-actions">
+                <button id="topPauseBtn" type="button" class="icon-button" aria-label="Duraklat">II</button>
+                <button id="topResetBtn" type="button" class="icon-button" aria-label="Sifirla">↻</button>
+            </div>
+        </header>
+
+        <section class="main-grid">
+            <aside class="setup-panel">
+                <h2>ROTA KURULUMU</h2>
+
+                <div class="field-block">
+                    <label for="startSelect">BASLANGIC</label>
+                    <div class="select-shell start">
+                        <span class="node-dot-mini"></span>
+                        <select id="startSelect"></select>
+                    </div>
+                </div>
+
+                <div class="field-block">
+                    <label for="targetSelect">HEDEF</label>
+                    <div class="select-shell target">
+                        <span class="node-dot-mini"></span>
+                        <select id="targetSelect"></select>
+                    </div>
+                </div>
+
+                <div class="field-block">
+                    <label>ROTA MODU</label>
+                    <select id="modeSelect" class="sr-select" aria-label="Route mode">
+                        <option value="FASTEST">FASTEST - En Hizli</option>
+                        <option value="SAFEST">SAFEST - En Guvenli</option>
+                        <option value="ECONOMICAL">ECONOMICAL - En Ekonomik</option>
+                    </select>
+                    <div class="mode-cards" aria-label="Route mode shortcuts">
+                        <button type="button" class="mode-card fastest is-selected" data-mode="FASTEST">
+                            <strong>FASTEST</strong><span>En Hizli</span>
+                        </button>
+                        <button type="button" class="mode-card safest" data-mode="SAFEST">
+                            <strong>SAFEST</strong><span>En Guvenli</span>
+                        </button>
+                        <button type="button" class="mode-card economical" data-mode="ECONOMICAL">
+                            <strong>ECONOMICAL</strong><span>En Ekonomik</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="field-block">
+                    <label>KONTROLLER</label>
+                    <div class="control-stack">
+                        <button id="calculateBtn" type="button" class="primary">▶ Simulasyonu Baslat</button>
+                        <button id="pauseBtn" type="button">Ⅱ Duraklat</button>
+                        <button id="nextBtn" type="button">▮▶ Sonraki Adim</button>
+                        <button id="resetBtn" type="button">↻ Sifirla</button>
+                        <button id="autoPlayBtn" type="button">▶ Otomatik Oynat</button>
+                        <button id="compareBtn" type="button">⚖ Modlari Karsilastir</button>
+                    </div>
+                </div>
+
+                <div class="speed-block">
+                    <label for="speedSlider">HIZ</label>
+                    <div class="speed-row">
+                        <input id="speedSlider" type="range" min="0.50" max="2.00" step="0.05" value="1.25">
+                        <span id="speedValue" class="mono">1.25x</span>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="graph-stage">
+                <div class="edge-readout" id="edgeInfo">Hover ile yol detaylarini gorebilirsiniz.</div>
+                <svg id="mapSvg" viewBox="0 20 1030 660" role="img" aria-label="Weighted route graph"></svg>
+            </section>
+
+            <aside class="inspector-panel">
+                <h2>ALGORITMA INSPEKTORU</h2>
+                <div id="inspectorPanel" class="inspector-content">
+                    <p class="empty-state">Simulasyon basladiginda mevcut dugum, incelenen komsu, mesafe karsilastirmasi ve yol maliyeti burada gorunecek.</p>
+                </div>
+            </aside>
+        </section>
+
+        <section class="bottom-console">
+            <article class="console-pane events">
+                <h2>GOSTERGELER</h2>
+                <div id="debugPanel" class="debug-table-wrap"></div>
+            </article>
+
+            <article class="console-pane telemetry">
+                <div id="telemetryPanel" class="telemetry-grid"></div>
+            </article>
+
+            <article class="console-pane best-route">
+                <h2>SU ANA KADAR BULUNAN EN IYI ROTA</h2>
+                <div id="resultPanel" class="result-list"></div>
+            </article>
+        </section>
+
+        <footer class="footer-strip">
+            <span>Weighted Dijkstra Algorithm Visual Simulator</span>
+            <span>C Tabanli Akilli Rota Planlama Sistemi</span>
+            <span id="messageText" aria-live="polite">Animasyon hizini ayarlamak icin kaydiriciyi kullanin.</span>
+        </footer>
+    </main>
+
+    <script src="map_viewer.js"></script>
+</body>
+</html>

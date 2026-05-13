@@ -1,0 +1,52 @@
+# Project: Proje1
+# Makefile created by Embarcadero Dev-C++ 6.3
+
+CPP      = g++.exe
+CC       = gcc.exe
+WINDRES  = windres.exe
+OBJ      = main.o cost.o data.o dijkstra_array.o dijkstra_heap.o graph.o heap.o result.o performance_test.o
+LINKOBJ  = main.o cost.o data.o dijkstra_array.o dijkstra_heap.o graph.o heap.o result.o performance_test.o
+LIBS     = -L"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/lib" -L"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/x86_64-w64-mingw32/lib" -static-libgcc
+INCS     = -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/include" -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/x86_64-w64-mingw32/include" -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/lib/gcc/x86_64-w64-mingw32/9.2.0/include"
+CXXINCS  = -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/include" -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/x86_64-w64-mingw32/include" -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/lib/gcc/x86_64-w64-mingw32/9.2.0/include" -I"C:/Program Files (x86)/Embarcadero/Dev-Cpp/TDM-GCC-64/lib/gcc/x86_64-w64-mingw32/9.2.0/include/c++"
+BIN      = akilli_rota.exe
+CXXFLAGS = $(CXXINCS) -std=c99
+CFLAGS   = $(INCS) -std=c99
+DEL      = C:\Program Files (x86)\Embarcadero\Dev-Cpp\DevCpp.exe INTERNAL_DEL
+
+.PHONY: all all-before all-after clean clean-custom
+
+all: all-before $(BIN) all-after
+
+clean: clean-custom
+	${DEL} $(OBJ) $(BIN)
+
+$(BIN): $(OBJ)
+	$(CC) $(LINKOBJ) -o $(BIN) $(LIBS)
+
+main.o: main.c
+	$(CC) -c main.c -o main.o $(CFLAGS)
+
+cost.o: cost.c
+	$(CC) -c cost.c -o cost.o $(CFLAGS)
+
+data.o: data.c
+	$(CC) -c data.c -o data.o $(CFLAGS)
+
+dijkstra_array.o: dijkstra_array.c
+	$(CC) -c dijkstra_array.c -o dijkstra_array.o $(CFLAGS)
+
+dijkstra_heap.o: dijkstra_heap.c
+	$(CC) -c dijkstra_heap.c -o dijkstra_heap.o $(CFLAGS)
+
+graph.o: graph.c
+	$(CC) -c graph.c -o graph.o $(CFLAGS)
+
+heap.o: heap.c
+	$(CC) -c heap.c -o heap.o $(CFLAGS)
+
+result.o: result.c
+	$(CC) -c result.c -o result.o $(CFLAGS)
+
+performance_test.o: performance_test.c
+	$(CC) -c performance_test.c -o performance_test.o $(CFLAGS)
