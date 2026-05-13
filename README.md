@@ -1,5 +1,7 @@
 # Akilli Rota Simulasyonu
 
+Proje GitHub Link: https://github.com/ahmetcolak16/Akilli_Rota_Sistemi
+
 Bu proje, sehir ici rota planlama problemini graf veri yapisi ve Dijkstra algoritmasi kullanarak cozen bir veri yapilari donem projesidir.
 
 Projede Ankara benzeri bir sehir agi dugumler ve yollar seklinde modellenmistir. Kullanici baslangic ve hedef noktasi secerek farkli rota modlarina gore en uygun rotayi hesaplayabilir.
