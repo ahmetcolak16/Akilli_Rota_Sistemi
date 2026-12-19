@@ -53,6 +53,31 @@
                 </div>
 
                 <div class="field-block">
+                    <label for="algoSelect">ALGORITMA</label>
+                    <select id="algoSelect" class="sr-select" aria-label="Algorithm selection">
+                        <option value="array">Dizi Tabanlı Dijkstra</option>
+                        <option value="lazy" selected>Min-Heap Dijkstra</option>
+                        <option value="indexed">Indexed Min-Heap Dijkstra</option>
+                        <option value="bidirectional">Çift Yönlü Dijkstra</option>
+                    </select>
+                    <div class="algo-cards" aria-label="Algorithm shortcuts">
+                        <button type="button" class="algo-card" data-algo="array">
+                            <strong>Dizi</strong><span>Array Dijkstra</span>
+                        </button>
+                        <button type="button" class="algo-card is-selected" data-algo="lazy">
+                            <strong>Lazy Heap</strong><span>Min-Heap</span>
+                        </button>
+                        <button type="button" class="algo-card" data-algo="indexed">
+                            <strong>Indexed</strong><span>Decrease-Key</span>
+                        </button>
+                        <button type="button" class="algo-card" data-algo="bidirectional">
+                            <strong>Çift Yönlü</strong><span>Bidirectional</span>
+                        </button>
+                    </div>
+                    <p id="algoHint" class="algo-hint">Hızlı minimum erişimi, tekrarlı kayıtlar.</p>
+                </div>
+
+                <div class="field-block">
                     <label>ROTA MODU</label>
                     <select id="modeSelect" class="sr-select" aria-label="Route mode">
                         <option value="FASTEST">FASTEST - En Hizli</option>
@@ -122,6 +147,19 @@
             </article>
         </section>
 
+        <section class="benchmark-panel" id="benchmarkSection" aria-label="C Bilimsel Benchmark Sonuçları">
+            <div class="bench-header">
+                <h2>C BİLİMSEL BENCHMARK KARŞILAŞTIRMASI (Aşama 6)</h2>
+                <span class="bench-meta">Intel i5-12450H · 8 GB RAM · Windows 11 · GCC 9.2.0 · C99 -O2 · Logaritmik ölçek · Canlı JS süresinden ayrıdır</span>
+            </div>
+            <div class="bench-controls">
+                <label for="benchScenarioSelect">Senaryo:</label>
+                <select id="benchScenarioSelect"></select>
+                <span class="bench-note">Sıcak sorgu süreleri (CSR + RouteWorkspace). Hazırlama maliyeti (build) ayrı gösterilir.</span>
+            </div>
+            <div id="benchmarkBars" class="bench-grid"></div>
+        </section>
+
         <footer class="footer-strip">
             <span>Weighted Dijkstra Algorithm Visual Simulator</span>
             <span>C Tabanli Akilli Rota Planlama Sistemi</span>
@@ -129,6 +167,9 @@
         </footer>
     </main>
 
+    <script src="generated_data.js"></script>
+    <script src="algorithms.js"></script>
     <script src="map_viewer.js"></script>
+    <script src="visualizer_ext.js"></script>
 </body>
 </html>
