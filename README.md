@@ -1,5 +1,7 @@
 # Akıllı Rota Sistemi
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Proje GitHub Linki: https://github.com/ahmetcolak16/Akilli_Rota_Sistemi
 
 Şehir içi rota planlama problemini graf veri yapısı ve dört farklı Dijkstra yaklaşımıyla çözen **C99** tabanlı ve **HTML/CSS/JS** görselleştiricili bir veri yapıları projesidir. **35 düğüm ve 80 yönsüz (160 yönlü) kenarlı** Ankara haritası ile üç rota modu (`FASTEST`, `ECONOMICAL`, `SAFEST`) korunarak doğruluk, bellek güvenliği, test edilebilirlik, performans ve görselleştirme açısından geliştirilmiştir.
@@ -42,6 +44,8 @@ Ortam: **Intel i5-12450H · 8 GB RAM · Windows 11 · `gcc.exe (tdm64-1) 9.2.0` 
 | `dense_1000_p05`* | 167.7908 | 12.0098 → **0.9285** (12.94×) | 11.9084 → **0.7619** (15.63×) |
 
 ### 2. Dört Algoritma Karşılaştırması (Aşama 6, Sıcak Sorgu **Ortalama**, ms, Hazırlama Hariç)
+
+*Not: Bu tablo, `docs/performance/charts/` grafikleri ve görselleştiricideki `generated_data.js` / `benchmark_summary.json` verileri Aşama 6 (`5688064`) kontrollü ölçüm serisine aittir. Farklı ölçüm koşullarındaki sonuçları karıştırmamak için son `dijkstraArrayCSR` iyileştirmesi yalnızca yukarıdaki Tablo 1'de ayrı olarak raporlanmıştır.*
 
 Ayrıntılı **medyan, P95, CV, soğuk/sıcak, başabaş ve bellek** verileri: [`docs/performance/BENCHMARK_REPORT.md`](docs/performance/BENCHMARK_REPORT.md) · [`break_even_results.csv`](docs/performance/break_even_results.csv) · [`memory_results.csv`](docs/performance/memory_results.csv)
 
@@ -113,7 +117,9 @@ Dört gerçek JavaScript algoritması, iki renkli çift yönlü arama animasyonu
 
 ## Katkıda Bulunanlar ve Lisans
 
-Orijinal proje sahipleri ve katkıda bulunanlar korunmuştur (https://github.com/ahmetcolak16/Akilli_Rota_Sistemi). Depoda mevcut bir lisans dosyası bulunmamaktadır; lisans seçimi proje sahibine bırakılmıştır.
+Orijinal proje sahibi ve tüm Git commit katkıları: **Ahmet Colak** (https://github.com/ahmetcolak16/Akilli_Rota_Sistemi).
+
+Bu proje **[MIT Lisansı](LICENSE)** altında lisanslanmıştır (`Copyright (c) 2026 Ahmet Colak`).
 
 ## Bilinen Sınırlamalar
 

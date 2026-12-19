@@ -9,7 +9,7 @@
 3. **CMake + TDM-GCC Türkçe yol:** `mingw32-make.exe` Türkçe karakter (`Ç`) içeren yolda kural hatası vermektedir. Windows 8.3 kısa yol (`C:\Users\AHMETO~1\...`) veya ASCII dizin ile CMake Release derlemesi ve `ctest` (%100 geçti) sorunsuz çalışır.
 4. **Yoğun 1.000 örneklemi:** `dense_1000_p05` senaryosu yalnızca `seed=42` üzerinde `10` çiftle ölçülmüştür.
 5. **Kapsam hedefleri:** Temel algoritma/CSR/heap modüllerinde dal yürütme `%98–%100` düzeyindedir; ancak bazı savunma kontrolleri (`SIZE_MAX`, `INT_MAX/2`) ve terminal yazdırma fonksiyonları (`result.c`, `graph.c`) nedeniyle bazı modüllerde satır/dal-alınan yüzdeleri `%95`/`%85` altındadır.
-6. **Lisans dosyası:** Depoda mevcut bir `LICENSE` dosyası bulunmamaktadır; lisans seçimi proje sahibine bırakılmıştır.
+6. **Performans veri ayrımı:** `docs/performance/charts/` ve `generated_data.js` Aşama 6 (`5688064`) ölçüm serisini korur; son `dijkstraArrayCSR` düzeltmesi README Tablo 1'de ayrı olarak gösterilmiştir.
 
 ## Gelecekte Değerlendirilebilecek İyileştirmeler (Bu Kapsamda Uygulanmadı)
 - Linux CI ortamında ASan/UBSan/Valgrind çalıştırılması.
