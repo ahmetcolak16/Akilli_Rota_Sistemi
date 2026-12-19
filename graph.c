@@ -1,9 +1,71 @@
-
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <math.h>
 #include "graph.h"
 
+static int isValidVertex(const Graph* graph, int v) {
+    return (graph != NULL &&
+            graph->vertexCount > 0 &&
+            graph->adjacencyList != NULL &&
+            v >= 0 &&
+            v < graph->vertexCount);
+}
+
+int validateEdgeParams(
+    double distance,
+    double averageSpeed,
+    double trafficDensity,
+    int roadWork,
+    double accidentRisk,
+    double fuelConsumption
+) {
+    if (!isfinite(distance) || distance < 0.0) return 0;
+    if (!isfinite(averageSpeed) || averageSpeed <= 0.0) return 0;
+    if (!isfinite(trafficDensity) || trafficDensity < 0.0 || trafficDensity > 1.0) return 0;
+    if (roadWork != 0 && roadWork != 1) return 0;
+    if (!isfinite(accidentRisk) || accidentRisk < 0.0 || accidentRisk > 1.0) return 0;
+    if (!isfinite(fuelConsumption) || fuelConsumption < 0.0) return 0;
+    return 1;
+}
+
+static Edge* allocateEdge(
+    int destination,
+    double distance,
+    double averageSpeed,
+    double trafficDensity,
+    int roadWork,
+    double accidentRisk,
+    double fuelConsumption
+) {
+    Edge* newEdge = (Edge*)malloc(sizeof(Edge));
+    if (!newEdge) {
+        fprintf(stderr, "Kenar icin bellek ayrilamadi...\n");
+        return NULL;
+    }
+
+    newEdge->destination     = destination;
+    newEdge->distance        = distance;
+    newEdge->averageSpeed    = averageSpeed;
+    newEdge->trafficDensity  = trafficDensity;
+    newEdge->roadWork        = roadWork;
+    newEdge->accidentRisk    = accidentRisk;
+    newEdge->fuelConsumption = fuelConsumption;
+    newEdge->next            = NULL;
+    return newEdge;
+}
+
 Graph* createGraph(int vertexCount) {
+    if (vertexCount <= 0) {
+        fprintf(stderr, "Gecersiz dugum sayisi: %d\n", vertexCount);
+        return NULL;
+    }
+
+    if ((size_t)vertexCount > SIZE_MAX / sizeof(Edge*)) {
+        fprintf(stderr, "Komsuluk listesi boyutu tasma riski tasiyor...\n");
+        return NULL;
+    }
+
     Graph* graph = (Graph*)malloc(sizeof(Graph));
     if (!graph) {
         fprintf(stderr, "Graf icin bellek ayrilamadi...\n");
@@ -11,21 +73,17 @@ Graph* createGraph(int vertexCount) {
     }
 
     graph->vertexCount = vertexCount;
-    graph->adjacencyList = (Edge**)malloc(vertexCount * sizeof(Edge*));
+    graph->adjacencyList = (Edge**)calloc((size_t)vertexCount, sizeof(Edge*));
     if (!graph->adjacencyList) {
         fprintf(stderr, "Komsuluk listesi icin bellek ayrilamadi...\n");
         free(graph);
         return NULL;
     }
 
-    for (int i = 0; i < vertexCount; i++) {
-        graph->adjacencyList[i] = NULL;
-    }
-
     return graph;
 }
 
-void addEdge(
+int addEdge(
     Graph* graph,
     int source,
     int destination,
@@ -36,32 +94,31 @@ void addEdge(
     double accidentRisk,
     double fuelConsumption
 ) {
-    if (!graph || source < 0 || source >= graph->vertexCount ||
-        destination < 0 || destination >= graph->vertexCount) {
-        fprintf(stderr, "Gecersiz kenar parametresi...\n");
-        return;
+    if (!isValidVertex(graph, source) || !isValidVertex(graph, destination)) {
+        fprintf(stderr, "Gecersiz kenar uclari (%d -> %d).\n", source, destination);
+        return 0;
     }
 
-    Edge* newEdge = (Edge*)malloc(sizeof(Edge));
+    if (!validateEdgeParams(distance, averageSpeed, trafficDensity,
+                            roadWork, accidentRisk, fuelConsumption)) {
+        fprintf(stderr, "Gecersiz kenar parametresi (%d -> %d).\n", source, destination);
+        return 0;
+    }
+
+    Edge* newEdge = allocateEdge(
+        destination, distance, averageSpeed, trafficDensity,
+        roadWork, accidentRisk, fuelConsumption
+    );
     if (!newEdge) {
-        fprintf(stderr, "Kenar icin bellek ayrilamadi...\n");
-        return;
+        return 0;
     }
-
-    newEdge->destination    = destination;
-    newEdge->distance       = distance;
-    newEdge->averageSpeed   = averageSpeed;
-    newEdge->trafficDensity = trafficDensity;
-    newEdge->roadWork       = roadWork;
-    newEdge->accidentRisk   = accidentRisk;
-    newEdge->fuelConsumption = fuelConsumption;
-    newEdge->next           = NULL;
 
     newEdge->next = graph->adjacencyList[source];
     graph->adjacencyList[source] = newEdge;
+    return 1;
 }
 
-void addUndirectedEdge(
+int addUndirectedEdge(
     Graph* graph,
     int source,
     int destination,
@@ -72,17 +129,46 @@ void addUndirectedEdge(
     double accidentRisk,
     double fuelConsumption
 ) {
-    addEdge(graph, source, destination,
-            distance, averageSpeed, trafficDensity,
-            roadWork, accidentRisk, fuelConsumption);
+    if (!isValidVertex(graph, source) || !isValidVertex(graph, destination)) {
+        fprintf(stderr, "Gecersiz yonsuz kenar uclari (%d <-> %d).\n", source, destination);
+        return 0;
+    }
 
-    addEdge(graph, destination, source,
-            distance, averageSpeed, trafficDensity,
-            roadWork, accidentRisk, fuelConsumption);
+    if (!validateEdgeParams(distance, averageSpeed, trafficDensity,
+                            roadWork, accidentRisk, fuelConsumption)) {
+        fprintf(stderr, "Gecersiz yonsuz kenar parametresi (%d <-> %d).\n", source, destination);
+        return 0;
+    }
+
+    /* Atomik ekleme: her iki kenar da ayrilmadan hicbiri listeye baglanmaz. */
+    Edge* forwardEdge = allocateEdge(
+        destination, distance, averageSpeed, trafficDensity,
+        roadWork, accidentRisk, fuelConsumption
+    );
+    if (!forwardEdge) {
+        return 0;
+    }
+
+    Edge* reverseEdge = allocateEdge(
+        source, distance, averageSpeed, trafficDensity,
+        roadWork, accidentRisk, fuelConsumption
+    );
+    if (!reverseEdge) {
+        free(forwardEdge);
+        return 0;
+    }
+
+    forwardEdge->next = graph->adjacencyList[source];
+    graph->adjacencyList[source] = forwardEdge;
+
+    reverseEdge->next = graph->adjacencyList[destination];
+    graph->adjacencyList[destination] = reverseEdge;
+
+    return 1;
 }
 
 void printGraph(Graph* graph) {
-    if (!graph) {
+    if (!graph || graph->vertexCount <= 0 || !graph->adjacencyList) {
         printf("Graf bos.\n");
         return;
     }
@@ -115,12 +201,14 @@ void printGraph(Graph* graph) {
 void freeGraph(Graph* graph) {
     if (!graph) return;
 
-    for (int i = 0; i < graph->vertexCount; i++) {
-        Edge* current = graph->adjacencyList[i];
-        while (current) {
-            Edge* temp = current;
-            current = current->next;
-            free(temp);
+    if (graph->adjacencyList && graph->vertexCount > 0) {
+        for (int i = 0; i < graph->vertexCount; i++) {
+            Edge* current = graph->adjacencyList[i];
+            while (current) {
+                Edge* temp = current;
+                current = current->next;
+                free(temp);
+            }
         }
     }
 

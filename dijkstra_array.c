@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <float.h>
+#include <math.h>
 #include <time.h>
 #include "dijkstra_array.h"
 #include "graph.h"
@@ -8,21 +10,120 @@
 #include "result.h"
 #include "route_mode.h"
 
+static int isValidMode(RouteMode mode) {
+    return (mode == FASTEST || mode == ECONOMICAL || mode == SAFEST);
+}
+
 /*
    Ziyaret edilmemis dugumler arasinda en dusuk dist degerine sahip
    dugumun indeksini dondurur. Bulunamazsa -1 dondurur.
  */
-static int findMinDistVertex(double* dist, int* visited, int vertexCount) {
+static int findMinDistVertex(const double* dist, const int* visited, int vertexCount) {
     int minIndex = -1;
     double minVal = DBL_MAX;
 
     for (int i = 0; i < vertexCount; i++) {
-        if (!visited[i] && dist[i] < minVal) {
+        if (!visited[i] && isfinite(dist[i]) && dist[i] < minVal) {
             minVal = dist[i];
-			minIndex = i;
+            minIndex = i;
         }
     }
     return minIndex;
+}
+
+static int reconstructPathAndMetrics(
+    int start,
+    int target,
+    int n,
+    const int* previous,
+    Edge* const* prevEdge,
+    DijkstraResult* result
+) {
+    if (start == target) {
+        result->path = (int*)malloc(sizeof(int));
+        if (!result->path) {
+            result->pathLength = 0;
+            return 0;
+        }
+        result->path[0] = start;
+        result->pathLength = 1;
+        return 1;
+    }
+
+    int* tempPath = (int*)malloc((size_t)n * sizeof(int));
+    if (!tempPath) {
+        return 0;
+    }
+
+    int tempLen = 0;
+    int current = target;
+    while (current != -1) {
+        if (current < 0 || current >= n || tempLen >= n) {
+            /* Dongu veya sinir asimi korumasi */
+            free(tempPath);
+            return 0;
+        }
+        tempPath[tempLen++] = current;
+        if (current == start) {
+            break;
+        }
+        current = previous[current];
+    }
+
+    if (tempLen == 0 || tempPath[tempLen - 1] != start) {
+        free(tempPath);
+        return 0;
+    }
+
+    int* finalPath = (int*)malloc((size_t)tempLen * sizeof(int));
+    if (!finalPath) {
+        free(tempPath);
+        return 0;
+    }
+
+    for (int i = 0; i < tempLen; i++) {
+        finalPath[i] = tempPath[tempLen - 1 - i];
+    }
+    free(tempPath);
+
+    /* Paralel kenarlarda dogru metrik: yalnizca secilen prevEdge kullanilir. */
+    double totalDistance = 0.0;
+    double estimatedTime = 0.0;
+    double totalFuel = 0.0;
+
+    for (int i = 1; i < tempLen; i++) {
+        int to = finalPath[i];
+        Edge* e = prevEdge[to];
+        if (!e) {
+            free(finalPath);
+            return 0;
+        }
+        double edgeTime = calculateBaseTime(e);
+        if (edgeTime == DBL_MAX) {
+            free(finalPath);
+            return 0;
+        }
+        double edgeFuel = (e->distance * e->fuelConsumption) / 100.0;
+        if (!isfinite(edgeFuel) || edgeFuel < 0.0) {
+            free(finalPath);
+            return 0;
+        }
+        totalDistance += e->distance;
+        estimatedTime += edgeTime;
+        totalFuel += edgeFuel;
+    }
+
+    if (!isfinite(totalDistance) || !isfinite(estimatedTime) || !isfinite(totalFuel)) {
+        free(finalPath);
+        return 0;
+    }
+
+    result->path = finalPath;
+    result->pathLength = tempLen;
+    result->totalDistance = totalDistance;
+    result->estimatedTime = estimatedTime;
+    result->totalFuel = totalFuel;
+    return 1;
 }
 
 DijkstraResult dijkstraArray(
@@ -31,33 +132,31 @@ DijkstraResult dijkstraArray(
     int target,
     RouteMode mode
 ) {
-    DijkstraResult result;
-    result.totalCost      = DBL_MAX;
-    result.totalDistance  = 0.0;
-    result.estimatedTime  = 0.0;
-    result.totalFuel      = 0.0;
-    result.path           = NULL;
-    result.pathLength     = 0;
-    result.visitedNodeCount  = 0;
-    result.relaxationCount   = 0;
-    result.executionTimeMs   = 0.0;
-
-    if (!graph || start < 0 || start >= graph->vertexCount ||
-        target < 0 || target >= graph->vertexCount) {
+    if (!graph || graph->vertexCount <= 0 || !graph->adjacencyList ||
+        start < 0 || start >= graph->vertexCount ||
+        target < 0 || target >= graph->vertexCount ||
+        !isValidMode(mode)) {
         fprintf(stderr, "Gecersiz dizi Dijkstra parametresi.\n");
-        return result;
+        return createEmptyResult(ROUTE_INVALID_INPUT);
     }
 
     int n = graph->vertexCount;
+    if ((size_t)n > SIZE_MAX / sizeof(double) ||
+        (size_t)n > SIZE_MAX / sizeof(Edge*)) {
+        return createEmptyResult(ROUTE_ALLOC_ERROR);
+    }
 
-    double* dist     = (double*)malloc(n * sizeof(double));
-    int*    visited  = (int*)calloc(n, sizeof(int));
-    int*    previous = (int*)malloc(n * sizeof(int));
+    DijkstraResult result = createEmptyResult(ROUTE_OK);
 
-    if (!dist || !visited || !previous) {
+    double* dist     = (double*)malloc((size_t)n * sizeof(double));
+    int*    visited  = (int*)calloc((size_t)n, sizeof(int));
+    int*    previous = (int*)malloc((size_t)n * sizeof(int));
+    Edge**  prevEdge = (Edge**)calloc((size_t)n, sizeof(Edge*));
+
+    if (!dist || !visited || !previous || !prevEdge) {
         fprintf(stderr, "Dijkstra (dizi) icin bellek ayrilamadi.\n");
-        free(dist); free(visited); free(previous);
-        return result;
+        free(dist); free(visited); free(previous); free(prevEdge);
+        return createEmptyResult(ROUTE_ALLOC_ERROR);
     }
 
     for (int i = 0; i < n; i++) {
@@ -67,6 +166,7 @@ DijkstraResult dijkstraArray(
     dist[start] = 0.0;
 
     clock_t startTime = clock();
+    int overflowDetected = 0;
 
     for (int iter = 0; iter < n; iter++) {
         int u = findMinDistVertex(dist, visited, n);
@@ -77,19 +177,28 @@ DijkstraResult dijkstraArray(
 
         if (u == target) break;
 
+        /* Graf algoritma sirasinda degistirilmez varsayimiyla Edge* izlenir. */
         Edge* edge = graph->adjacencyList[u];
         while (edge) {
             int v = edge->destination;
-            if (!visited[v]) {
+            if (v >= 0 && v < n && !visited[v]) {
                 double cost = calculateCost(edge, mode);
 
-                if (cost != DBL_MAX && dist[u] != DBL_MAX) {
-                    double newDist = dist[u] + cost;
-                    result.relaxationCount++;
-
-                    if (newDist < dist[v]) {
-                        dist[v]     = newDist;
-                        previous[v] = u;
+                if (cost != DBL_MAX && isfinite(cost) && cost >= 0.0) {
+                    if (cost > DBL_MAX - dist[u]) {
+                        overflowDetected = 1;
+                    } else {
+                        double newDist = dist[u] + cost;
+                        if (!isfinite(newDist) || newDist >= DBL_MAX) {
+                            overflowDetected = 1;
+                        } else {
+                            result.relaxationCount++;
+                            if (newDist < dist[v]) {
+                                dist[v]     = newDist;
+                                previous[v] = u;
+                                prevEdge[v] = edge;
+                            }
+                        }
                     }
                 }
             }
@@ -98,67 +207,40 @@ DijkstraResult dijkstraArray(
     }
 
     clock_t endTime = clock();
-    result.executionTimeMs =
-        ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
+    double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
 
-    // Hedefe rota yoksa erken don
-    if (dist[target] == DBL_MAX) {
-        fprintf(stderr, "Uyari: Hedef dugume ulasan rota bulunamadi.\n");
-        free(dist); free(visited); free(previous);
+    if (dist[target] == DBL_MAX || !isfinite(dist[target])) {
+        RouteStatus st = overflowDetected ? ROUTE_OVERFLOW : ROUTE_UNREACHABLE;
+        if (st == ROUTE_UNREACHABLE) {
+            fprintf(stderr, "Uyari: Hedef dugume ulasan rota bulunamadi.\n");
+        }
+        int vis = result.visitedNodeCount;
+        int rel = result.relaxationCount;
+        free(dist); free(visited); free(previous); free(prevEdge);
+        result = createEmptyResult(st);
+        result.visitedNodeCount = vis;
+        result.relaxationCount = rel;
+        result.executionTimeMs = elapsedMs;
         return result;
     }
 
     result.totalCost = dist[target];
+    result.executionTimeMs = elapsedMs;
 
-    int pathCapacity = n;
-    int* tempPath = (int*)malloc(pathCapacity * sizeof(int));
-    if (!tempPath) {
-        free(dist); free(visited); free(previous);
+    if (!reconstructPathAndMetrics(start, target, n, previous, prevEdge, &result)) {
+        int vis = result.visitedNodeCount;
+        int rel = result.relaxationCount;
+        free(dist); free(visited); free(previous); free(prevEdge);
+        result = createEmptyResult(ROUTE_ALLOC_ERROR);
+        result.visitedNodeCount = vis;
+        result.relaxationCount = rel;
+        result.executionTimeMs = elapsedMs;
         return result;
-    }
-
-    int tempLen = 0;
-    int current = target;
-    while (current != -1) {
-        tempPath[tempLen++] = current;
-        current = previous[current];
-    }
-
-    result.pathLength = tempLen;
-    result.path = (int*)malloc(tempLen * sizeof(int));
-    if (!result.path) {
-        free(dist); free(visited); free(previous); free(tempPath);
-        return result;
-    }
-    for (int i = 0; i < tempLen; i++) {
-        result.path[i] = tempPath[tempLen - 1 - i];
-    }
-    free(tempPath);
-
-    /* Toplam mesafe, sure ve yakit hesapla */
-    for (int i = 0; i < result.pathLength - 1; i++) {
-        int from = result.path[i];
-        int to   = result.path[i + 1];
-        Edge* e  = graph->adjacencyList[from];
-        while (e) {
-            if (e->destination == to) {
-                double edgeTime = 0.0;
-                if (e->averageSpeed > 0.0) {
-                    edgeTime = (e->distance / e->averageSpeed) * 60.0;
-                }
-
-                result.totalDistance += e->distance;
-                result.totalFuel += (e->distance * e->fuelConsumption) / 100.0;
-                result.estimatedTime += edgeTime;
-
-                break;
-            }
-            e = e->next;
-        }
     }
 
     free(dist);
     free(visited);
     free(previous);
+    free(prevEdge);
     return result;
 }
