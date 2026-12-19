@@ -1,6 +1,8 @@
 #ifndef GRAPH_H
 #define GRAPH_H
 
+#include <stdint.h>
+
 typedef struct Edge {
     int destination; // Kenarin gittigi hedef dugum
 
@@ -17,6 +19,7 @@ typedef struct Edge {
 typedef struct Graph {
     int vertexCount;      // Graftaki toplam dugum sayisi
     Edge** adjacencyList; // Her dugumun komsuluk listesini tutar
+    uint64_t version;     // Graf her degistiginde artirilir (onbellek gecersiz kilma)
 } Graph;
 
 // Kenar parametrelerinin gecerli olup olmadigini dogrular (1: gecerli, 0: gecersiz).

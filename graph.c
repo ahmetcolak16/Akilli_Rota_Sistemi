@@ -73,6 +73,7 @@ Graph* createGraph(int vertexCount) {
     }
 
     graph->vertexCount = vertexCount;
+    graph->version = 1ULL;
     graph->adjacencyList = (Edge**)calloc((size_t)vertexCount, sizeof(Edge*));
     if (!graph->adjacencyList) {
         fprintf(stderr, "Komsuluk listesi icin bellek ayrilamadi...\n");
@@ -115,6 +116,7 @@ int addEdge(
 
     newEdge->next = graph->adjacencyList[source];
     graph->adjacencyList[source] = newEdge;
+    graph->version++;
     return 1;
 }
 
@@ -164,6 +166,7 @@ int addUndirectedEdge(
     reverseEdge->next = graph->adjacencyList[destination];
     graph->adjacencyList[destination] = reverseEdge;
 
+    graph->version++;
     return 1;
 }
 
