@@ -1562,25 +1562,33 @@ if (topResetBtn) {
 }
 modeSelect.addEventListener("change", () => {
     simulation.mode = modeSelect.value;
+    if (simulation.isPlaying || simulation.steps.length > 0) {
+        resetSimulation();
+    }
     updateModeCards();
-    updateStatusChips(simulation.steps.length ? simulation.steps[simulation.currentStepIndex]?.type || "IDLE" : "IDLE");
+    updateStatusChips("IDLE");
 });
 startSelect.addEventListener("change", () => {
-    if (simulation.steps.length === 0) {
-        applyIdleSelectionHighlights();
+    if (simulation.isPlaying || simulation.steps.length > 0) {
+        resetSimulation();
     }
+    applyIdleSelectionHighlights();
 });
 targetSelect.addEventListener("change", () => {
-    if (simulation.steps.length === 0) {
-        applyIdleSelectionHighlights();
+    if (simulation.isPlaying || simulation.steps.length > 0) {
+        resetSimulation();
     }
+    applyIdleSelectionHighlights();
 });
 modeCards.forEach((card) => {
     card.addEventListener("click", () => {
         modeSelect.value = card.dataset.mode;
         simulation.mode = modeSelect.value;
+        if (simulation.isPlaying || simulation.steps.length > 0) {
+            resetSimulation();
+        }
         updateModeCards();
-        updateStatusChips(simulation.steps.length ? simulation.steps[simulation.currentStepIndex]?.type || "IDLE" : "IDLE");
+        updateStatusChips("IDLE");
     });
 });
 speedSlider.addEventListener("input", () => {

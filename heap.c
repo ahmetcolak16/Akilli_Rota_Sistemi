@@ -1,14 +1,17 @@
-
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <limits.h>
+#include <float.h>
+#include <math.h>
 #include "heap.h"
 
 /* Indeks hesaplamalari */
-static inline int parentIdx(int i)    { return (i - 1) / 2; }
-static inline int leftChildIdx(int i) { return 2 * i + 1;   }
-static inline int rightChildIdx(int i){ return 2 * i + 2;   }
+static inline int parentIdx(int i)     { return (i - 1) / 2; }
+static inline int leftChildIdx(int i)  { return 2 * i + 1;   }
+static inline int rightChildIdx(int i) { return 2 * i + 2;   }
 
-/* iki HeapNode'u yer degistir */
+/* Iki HeapNode'u yer degistir */
 static void swapNodes(HeapNode* a, HeapNode* b) {
     HeapNode temp = *a;
     *a = *b;
@@ -28,23 +31,31 @@ static void heapifyUp(MinHeap* heap, int index) {
     }
 }
 
-/* Cikarma sonrasi heap duzenleme */
+/* Cikarma sonrasi iteratif heap duzenleme */
 static void heapifyDown(MinHeap* heap, int index) {
-    int smallest = index;
-    int left  = leftChildIdx(index);
-    int right = rightChildIdx(index);
-
-    if (left < heap->size &&
-        heap->nodes[left].distance < heap->nodes[smallest].distance) {
-        smallest = left;
-    }
-    if (right < heap->size &&
-        heap->nodes[right].distance < heap->nodes[smallest].distance) {
-        smallest = right;
-    }
-    if (smallest != index) {
-        swapNodes(&heap->nodes[smallest], &heap->nodes[index]);
-        heapifyDown(heap, smallest);
+    int size = heap->size;
+    while (1) {
+        int smallest = index;
+        if (index <= (INT_MAX - 1) / 2) {
+            int left = leftChildIdx(index);
+            if (left < size &&
+                heap->nodes[left].distance < heap->nodes[smallest].distance) {
+                smallest = left;
+            }
+            if (index <= (INT_MAX - 2) / 2) {
+                int right = rightChildIdx(index);
+                if (right < size &&
+                    heap->nodes[right].distance < heap->nodes[smallest].distance) {
+                    smallest = right;
+                }
+            }
+        }
+        if (smallest != index) {
+            swapNodes(&heap->nodes[smallest], &heap->nodes[index]);
+            index = smallest;
+        } else {
+            break;
+        }
     }
 }
 
@@ -52,7 +63,12 @@ static void heapifyDown(MinHeap* heap, int index) {
 
 MinHeap* createMinHeap(int capacity) {
     if (capacity <= 0) {
-        fprintf(stderr, "Gecersiz heap kapasitesi...\n");
+        fprintf(stderr, "Gecersiz heap kapasitesi: %d\n", capacity);
+        return NULL;
+    }
+
+    if ((size_t)capacity > SIZE_MAX / sizeof(HeapNode)) {
+        fprintf(stderr, "Heap kapasitesi boyut tasma riski tasiyor...\n");
         return NULL;
     }
 
@@ -62,7 +78,7 @@ MinHeap* createMinHeap(int capacity) {
         return NULL;
     }
 
-    heap->nodes = (HeapNode*)malloc(capacity * sizeof(HeapNode));
+    heap->nodes = (HeapNode*)malloc((size_t)capacity * sizeof(HeapNode));
     if (!heap->nodes) {
         fprintf(stderr, "Heap dugum dizisi icin bellek ayrilamadi...\n");
         free(heap);
@@ -74,34 +90,49 @@ MinHeap* createMinHeap(int capacity) {
     return heap;
 }
 
-void insertHeap(MinHeap* heap, int vertex, double distance) {
-    if (!heap) {
-        fprintf(stderr, "NULL heap'e ekleme yapilamaz...\n");
-        return;
+int insertHeap(MinHeap* heap, int vertex, double distance) {
+    if (!heap || !heap->nodes || heap->capacity <= 0 || vertex < 0) {
+        fprintf(stderr, "Gecersiz heap ekleme parametresi...\n");
+        return 0;
     }
+
+    if (!isfinite(distance) || distance < 0.0 || distance >= DBL_MAX) {
+        fprintf(stderr, "Heap'e gecersiz oncelik degeri eklenemez...\n");
+        return 0;
+    }
+
     if (heap->size >= heap->capacity) {
-        /* Kapasiteyi iki katina cikar */
+        if (heap->capacity > INT_MAX / 2) {
+            fprintf(stderr, "Heap kapasitesi maksimum int sinirina ulasti...\n");
+            return 0;
+        }
         int newCapacity = heap->capacity * 2;
+        if ((size_t)newCapacity > SIZE_MAX / sizeof(HeapNode)) {
+            fprintf(stderr, "Heap kapasitesi boyut tasma riski tasiyor...\n");
+            return 0;
+        }
         HeapNode* newNodes = (HeapNode*)realloc(
-            heap->nodes, newCapacity * sizeof(HeapNode));
+            heap->nodes, (size_t)newCapacity * sizeof(HeapNode));
         if (!newNodes) {
             fprintf(stderr, "Heap kapasitesi genisletilemedi...\n");
-            return;
+            return 0;
         }
         heap->nodes    = newNodes;
         heap->capacity = newCapacity;
     }
 
-    heap->nodes[heap->size].vertex   = vertex;
-    heap->nodes[heap->size].distance = distance;
-    heapifyUp(heap, heap->size);
+    int insertPos = heap->size;
+    heap->nodes[insertPos].vertex   = vertex;
+    heap->nodes[insertPos].distance = distance;
     heap->size++;
+    heapifyUp(heap, insertPos);
+    return 1;
 }
 
 HeapNode extractMin(MinHeap* heap) {
-    HeapNode empty = {-1, 0.0};
+    HeapNode empty = {-1, DBL_MAX};
 
-    if (!heap || heap->size == 0) {
+    if (!heap || !heap->nodes || heap->size <= 0) {
         fprintf(stderr, "Bos heap'ten cikarma yapildi!!\n");
         return empty;
     }
@@ -118,7 +149,7 @@ HeapNode extractMin(MinHeap* heap) {
 }
 
 int isHeapEmpty(MinHeap* heap) {
-    return (!heap || heap->size == 0) ? 1 : 0;
+    return (!heap || !heap->nodes || heap->size <= 0) ? 1 : 0;
 }
 
 void freeHeap(MinHeap* heap) {

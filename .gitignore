@@ -1,0 +1,15 @@
+# Build artifacts
+build/
+*.exe
+*.o
+*.out
+
+# Coverage files
+*.gcda
+*.gcno
+*.gcov
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db

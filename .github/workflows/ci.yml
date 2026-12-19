@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop/*]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-gcc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build (GCC Release)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DAKILLI_ROTA_BUILD_TESTS=ON
+          cmake --build build
+      - name: Run C tests
+        run: ctest --test-dir build --output-on-failure
+
+  linux-clang:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Configure and build (Clang)
+        env:
+          CC: clang
+        run: |
+          cmake -S . -B build-clang -DCMAKE_BUILD_TYPE=Release -DAKILLI_ROTA_BUILD_TESTS=ON
+          cmake --build build-clang
+      - name: Run C tests
+        run: ctest --test-dir build-clang --output-on-failure
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run ASan + UBSan
+        run: bash scripts/run_sanitizers.sh
+
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build (Release)
+        run: |
+          cmake -S . -B build -DAKILLI_ROTA_BUILD_TESTS=ON
+          cmake --build build --config Release
+      - name: Run C tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  js-cross-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify C-JS data generator and export reference
+        run: |
+          cmake -S . -B build-ref -DCMAKE_BUILD_TYPE=Release -DAKILLI_ROTA_BUILD_TESTS=ON
+          cmake --build build-ref --target export_c_reference
+          mkdir -p build
+          ./build-ref/export_c_reference
+          python3 scripts/export_js_data.py
+          node tests/test_js_cross_validation.js
+      - name: Check JS syntax
+        run: |
+          node --check Akilli_Rota_Sistemi_HTML/generated_data.js
+          node --check Akilli_Rota_Sistemi_HTML/algorithms.js
+          node --check Akilli_Rota_Sistemi_HTML/visualizer_ext.js
+          node --check Akilli_Rota_Sistemi_HTML/map_viewer.js
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with gcov and run suite
+        run: |
+          mkdir -p build-cov
+          CORE_SRCS="graph.c data.c cost.c heap.c indexed_heap.c result.c dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c csr_graph.c route_workspace.c dijkstra_csr.c"
+          OBJS=""
+          for src in $CORE_SRCS; do
+            base="${src%.c}"
+            gcc -std=c99 -O0 -g --coverage -I. -c "$src" -o "build-cov/${base}.o"
+            OBJS="$OBJS build-cov/${base}.o"
+          done
+          gcc -std=c99 -O0 -g --coverage -I. -Itests \
+            tests/test_suite.c tests/reference_oracle.c $OBJS \
+            -o build-cov/test_cov -lm
+          ./build-cov/test_cov
+          for src in $CORE_SRCS; do
+            base="${src%.c}"
+            gcov -b -o "build-cov/${base}.gcno" "$src"
+          done

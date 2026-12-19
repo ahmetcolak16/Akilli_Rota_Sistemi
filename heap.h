@@ -12,13 +12,15 @@ typedef struct MinHeap {
     int capacity;    // Heap kapasitesi
 } MinHeap;
 
-// Belirtilen kapasitede Min-Heap olusturur.
+// Belirtilen kapasitede Min-Heap olusturur. Hata durumunda NULL doner.
 MinHeap* createMinHeap(int capacity);
 
-// Heap'e yeni dugum-maliyet kaydi ekler.
-void insertHeap(MinHeap* heap, int vertex, double distance);
+// Heap'e yeni dugum-maliyet kaydi ekler. Basariliysa 1, hata durumunda 0 doner.
+// realloc basarisiz olursa mevcut heap icerigi korunur.
+int insertHeap(MinHeap* heap, int vertex, double distance);
 
 // En dusuk maliyetli dugumu heap'ten cikarir.
+// Bos veya NULL heap icin vertex = -1 ve distance = DBL_MAX doner.
 HeapNode extractMin(MinHeap* heap);
 
 // Heap'in bos olup olmadigini kontrol eder.
