@@ -90,7 +90,9 @@ jobs:
             tests/test_suite.c tests/reference_oracle.c \
             graph.c data.c cost.c heap.c indexed_heap.c result.c \
             dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c \
+            csr_graph.c route_workspace.c dijkstra_csr.c \
             -o build-cov/test_cov -lm
           ./build-cov/test_cov
           gcov -b graph.c data.c cost.c heap.c indexed_heap.c result.c \
-            dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c
+            dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c \
+            csr_graph.c route_workspace.c dijkstra_csr.c

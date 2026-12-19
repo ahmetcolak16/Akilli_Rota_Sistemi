@@ -192,6 +192,9 @@ DijkstraResult dijkstraArrayCSR(const CSRGraph* csr, RouteWorkspace* ws, int sta
     const int* dest = csr->fwdDest;
     const double* costs = csr->precomputedCost[mode];
 
+    for (int i = 0; i < n; i++) {
+        dist[i] = DBL_MAX;
+    }
     seen[start] = stamp;
     dist[start] = 0.0;
     prev[start] = -1;
@@ -204,7 +207,7 @@ DijkstraResult dijkstraArrayCSR(const CSRGraph* csr, RouteWorkspace* ws, int sta
         int u = -1;
         double minVal = DBL_MAX;
         for (int i = 0; i < n; i++) {
-            if (seen[i] == stamp && settled[i] != stamp && dist[i] < minVal) {
+            if (settled[i] != stamp && dist[i] < minVal) {
                 minVal = dist[i];
                 u = i;
             }

@@ -1,7 +1,9 @@
-// Phase 7 Visualizer Extension:
-// - Connects the 4 real JS algorithms (RouteAlgorithms) to the existing UI
-// - Adds query-id cancellation safety for animations
-// - Distinguishes forward vs backward search colors for Bidirectional Dijkstra
+// Phase 7/8 Visualizer Extension (conflict-free):
+// - Adds 4 real JS Dijkstra algorithms via RouteAlgorithms
+// - Renders live JS algorithm metrics into dedicated #algoLiveStats (never overwrites #inspectorPanel)
+// - For Bidirectional Dijkstra: intercepts #calculateBtn (capture phase) so ONLY the true two-color
+//   forward/backward animation runs (zero competing timers, zero class wiping!)
+// - Stops any active animation cleanly on algorithm/mode/start/target/reset change
 // - Renders Phase 6 C scientific benchmark data (strictly separated from live JS timing)
 (function () {
     "use strict";
@@ -17,6 +19,7 @@
     const algoSelect = document.getElementById("algoSelect");
     const algoHint = document.getElementById("algoHint");
     const algoCards = Array.from(document.querySelectorAll(".algo-card"));
+    const liveStatsEl = document.getElementById("algoLiveStats");
     const benchSelect = document.getElementById("benchScenarioSelect");
     const benchBars = document.getElementById("benchmarkBars");
 
@@ -24,7 +27,7 @@
     let activeRunId = 0;
     let activeTimer = null;
 
-    function cancelActiveAnimation() {
+    function cancelBiAnimation() {
         activeRunId++;
         if (activeTimer !== null) {
             clearInterval(activeTimer);
@@ -32,20 +35,38 @@
         }
     }
 
-    function clearBidirectionalClasses() {
-        document.querySelectorAll(".is-fwd-settled, .is-bwd-settled, .is-meet-node").forEach((el) => {
-            el.classList.remove("is-fwd-settled", "is-bwd-settled", "is-meet-node");
+    function clearBiClasses() {
+        document.querySelectorAll(".is-fwd-settled, .is-bwd-settled, .is-meet-node, .is-bidir-path").forEach((el) => {
+            el.classList.remove("is-fwd-settled", "is-bwd-settled", "is-meet-node", "is-bidir-path");
         });
+    }
+
+    function stopBaseSimulation() {
+        if (typeof window.resetSimulation === "function") {
+            window.resetSimulation();
+        }
     }
 
     function setAlgorithm(algoId) {
         if (!RA.ALGORITHM_META[algoId]) return;
-        cancelActiveAnimation();
-        clearBidirectionalClasses();
+        cancelBiAnimation();
+        clearBiClasses();
+        stopBaseSimulation();
         activeAlgo = algoId;
         if (algoSelect) algoSelect.value = algoId;
-        if (algoHint) algoHint.textContent = RA.ALGORITHM_META[algoId].description;
+        if (algoHint) {
+            const meta = RA.ALGORITHM_META[algoId];
+            if (algoId === "bidirectional") {
+                algoHint.innerHTML = `${meta.description}<div class="bench-legend">` +
+                    `<span><i class="legend-dot" style="background:#0284c7"></i>İleri</span>` +
+                    `<span><i class="legend-dot" style="background:#d97706"></i>Geri</span>` +
+                    `<span><i class="legend-dot" style="background:#a855f7"></i>Bağlantı</span></div>`;
+            } else {
+                algoHint.textContent = meta.description;
+            }
+        }
         algoCards.forEach((btn) => btn.classList.toggle("is-selected", btn.dataset.algo === algoId));
+        if (liveStatsEl) liveStatsEl.innerHTML = "";
         const msg = document.getElementById("messageText");
         if (msg) msg.textContent = `${RA.ALGORITHM_META[algoId].name} seçildi. Başlat ile canlı görselleştirmeyi çalıştırın.`;
     }
@@ -61,78 +82,111 @@
         return val === null || val === undefined ? "—" : String(val);
     }
 
-    function renderAlgorithmOverlayStats(res, jsElapsedMs) {
-        const inspector = document.getElementById("inspectorPanel");
-        if (!inspector) return;
+    function renderLiveStats(res, jsElapsedMs) {
+        if (!liveStatsEl) return;
         const meta = RA.ALGORITHM_META[res.algorithm];
         const st = res.stats;
         const pathNames = res.found
             ? res.path.map((id) => mapData.nodes[id].name).join(" → ")
             : "Rota bulunamadı";
 
-        inspector.innerHTML = `
-            <div style="font-size:12px;line-height:1.55">
-                <div style="font-weight:700;color:#7dd3fc;margin-bottom:4px">${meta.name} (${res.mode})</div>
-                <div style="color:#94a3b8;font-size:11px;margin-bottom:8px">${meta.description}</div>
-                <div><strong>Rota:</strong> ${pathNames}</div>
-                ${res.found ? `
-                <div><strong>Toplam Maliyet:</strong> ${res.totalCost.toFixed(2)}</div>
-                <div><strong>Mesafe / Süre / Yakıt:</strong> ${res.totalDistance.toFixed(2)} km · ${res.estimatedTime.toFixed(2)} dk · ${res.totalFuel.toFixed(3)} L</div>
-                ` : ""}
-                <hr style="border-color:rgba(148,163,184,0.2);margin:8px 0">
-                <div style="font-size:11px;color:#cbd5e1">
-                    <div><strong>Canlı JS süresi (animasyonsuz):</strong> ${jsElapsedMs.toFixed(3)} ms</div>
-                    <div><strong>Kesinleştirilen düğüm:</strong> ${st.settledNodes}</div>
-                    <div><strong>İncelenen kenar:</strong> ${st.inspectedEdges}</div>
-                    <div><strong>Başarılı gevşetme:</strong> ${st.successfulRelaxations}</div>
-                    <div><strong>Heap ekleme / çıkarma:</strong> ${fmtOpt(st.heapPushes)} / ${fmtOpt(st.heapPops)}</div>
-                    <div><strong>Decrease-key / Eski kayıt:</strong> ${fmtOpt(st.decreaseKeys)} / ${fmtOpt(st.stalePops)}</div>
-                    <div><strong>Maks. eşzamanlı heap boyutu:</strong> ${fmtOpt(st.maxHeapSize)}</div>
-                    ${res.meetNode !== null && res.meetNode !== undefined ? `<div><strong>Bağlantı noktası:</strong> ${mapData.nodes[res.meetNode].name}</div>` : ""}
-                </div>
-            </div>
+        liveStatsEl.innerHTML = `
+            <div class="stats-title">${meta.name} · ${res.mode}</div>
+            <div><strong>Rota:</strong> ${pathNames}</div>
+            ${res.found ? `<div><strong>Maliyet:</strong> ${res.totalCost.toFixed(2)} · <strong>Mesafe:</strong> ${res.totalDistance.toFixed(2)} km · <strong>Süre:</strong> ${res.estimatedTime.toFixed(2)} dk · <strong>Yakıt:</strong> ${res.totalFuel.toFixed(3)} L</div>` : ""}
+            <div><strong>Canlı JS süresi (animasyonsuz):</strong> ${jsElapsedMs.toFixed(3)} ms</div>
+            <div><strong>Kesinleştirilen:</strong> ${st.settledNodes} · <strong>İncelenen kenar:</strong> ${st.inspectedEdges} · <strong>Gevşetme:</strong> ${st.successfulRelaxations}</div>
+            <div><strong>Heap ekle/çıkar:</strong> ${fmtOpt(st.heapPushes)} / ${fmtOpt(st.heapPops)} · <strong>Decrease-key:</strong> ${fmtOpt(st.decreaseKeys)} · <strong>Eski kayıt:</strong> ${fmtOpt(st.stalePops)} · <strong>Maks. heap:</strong> ${fmtOpt(st.maxHeapSize)}</div>
+            ${res.meetNode !== null && res.meetNode !== undefined ? `<div><strong>Bağlantı noktası:</strong> ${mapData.nodes[res.meetNode].name}</div>` : ""}
         `;
     }
 
-    function runLiveOverlay(animate) {
+    function highlightBiFinalPath(res) {
+        if (!res.found || !res.chosenEdges) return;
+        const edgeIds = new Set(res.chosenEdges.map((e) => e.id));
+        document.querySelectorAll(".base-edge").forEach((el) => {
+            const eid = Number(el.getAttribute("data-edge-id"));
+            if (edgeIds.has(eid)) {
+                el.classList.add("is-bidir-path");
+            }
+        });
+        if (res.meetNode !== null && res.meetNode !== undefined) {
+            const mg = document.querySelector(`[data-node-id="${res.meetNode}"]`);
+            if (mg) mg.classList.add("is-meet-node");
+        }
+    }
+
+    function runBidirectionalExclusive() {
         const startEl = document.getElementById("startSelect");
         const targetEl = document.getElementById("targetSelect");
         const modeEl = document.getElementById("modeSelect");
+        const stepChip = document.getElementById("stepChip");
+        const stateChip = document.getElementById("stateChip");
+        const resultPanel = document.getElementById("resultPanel");
+        const inspectorPanel = document.getElementById("inspectorPanel");
+        const msgEl = document.getElementById("messageText");
         if (!startEl || !targetEl || !modeEl) return;
 
         const start = Number(startEl.value);
         const target = Number(targetEl.value);
         const mode = modeEl.value;
 
-        cancelActiveAnimation();
-        clearBidirectionalClasses();
-        const myRunId = activeRunId;
+        cancelBiAnimation();
+        clearBiClasses();
+        stopBaseSimulation();
 
+        // Consistent same-node handling (0 -> 0)
+        if (start === target) {
+            if (liveStatsEl) liveStatsEl.innerHTML = "";
+            if (resultPanel) resultPanel.innerHTML = `<p class="empty-state">Farklı iki düğüm seçin (başlangıç ve hedef aynı).</p>`;
+            if (msgEl) msgEl.textContent = "Başlangıç ve hedef aynı olamaz.";
+            return;
+        }
+
+        const myRunId = activeRunId;
         const t0 = performance.now();
-        const res = RA.runAlgorithm(activeAlgo, mapData.nodes.length, adj, rev, start, target, mode, mapData.modeCoefficients, true);
+        const res = RA.runAlgorithm("bidirectional", mapData.nodes.length, adj, rev, start, target, mode, mapData.modeCoefficients, true);
         const jsElapsedMs = performance.now() - t0;
 
-        renderAlgorithmOverlayStats(res, jsElapsedMs);
+        renderLiveStats(res, jsElapsedMs);
 
-        if (!animate || !res.trace || res.trace.length === 0) return;
+        if (stateChip) stateChip.innerHTML = `ÇİFT YÖNLÜ ARAMA<br><small>Çalışıyor</small>`;
+        if (inspectorPanel) {
+            inspectorPanel.innerHTML = `<p class="empty-state">İleri arama (mavi) ve geri arama (amber) birlikte ilerliyor. Durdurma koşulu: <code>min(Qf) + min(Qb) ≥ μ</code>.</p>`;
+        }
 
+        const trace = res.trace || [];
         let idx = 0;
+        if (stepChip) stepChip.innerHTML = `ADIM<br><small>0 / ${trace.length}</small>`;
+
+        const speedSlider = document.getElementById("speedSlider");
+        const mult = speedSlider ? Number(speedSlider.value) : 1.25;
+        const intervalMs = Math.max(40, Math.round(140 / Math.max(0.5, mult)));
+
         activeTimer = setInterval(() => {
             if (myRunId !== activeRunId) {
                 clearInterval(activeTimer);
                 activeTimer = null;
                 return;
             }
-            if (idx >= res.trace.length) {
+            if (idx >= trace.length) {
                 clearInterval(activeTimer);
                 activeTimer = null;
-                if (res.meetNode !== null && res.meetNode !== undefined) {
-                    const mg = document.querySelector(`[data-node-id="${res.meetNode}"]`);
-                    if (mg) mg.classList.add("is-meet-node");
+                highlightBiFinalPath(res);
+                if (stateChip) stateChip.innerHTML = `TAMAMLANDI<br><small>Bidirectional</small>`;
+                if (resultPanel && res.found) {
+                    const names = res.path.map((id) => mapData.nodes[id].name).join(" → ");
+                    resultPanel.innerHTML = `<div style="font-size:12px;line-height:1.5"><strong>${names}</strong><br>` +
+                        `Maliyet: ${res.totalCost.toFixed(2)} · Mesafe: ${res.totalDistance.toFixed(2)} km · ` +
+                        `Süre: ${res.estimatedTime.toFixed(2)} dk · Yakıt: ${res.totalFuel.toFixed(3)} L</div>`;
+                }
+                if (inspectorPanel && res.found) {
+                    inspectorPanel.innerHTML = `<p class="empty-state">Çift yönlü arama <strong>${res.stats.settledNodes}</strong> düğüm kesinleştirerek <strong>${mapData.nodes[res.meetNode].name}</strong> üzerinden optimal rotayı doğruladı.</p>`;
                 }
                 return;
             }
-            const ev = res.trace[idx++];
+            const ev = trace[idx++];
+            if (stepChip) stepChip.innerHTML = `ADIM<br><small>${idx} / ${trace.length}</small>`;
             const ng = document.querySelector(`[data-node-id="${ev.node}"]`);
             if (ng) {
                 if (ev.type === "SETTLE") {
@@ -141,11 +195,44 @@
                     ng.classList.add("is-meet-node");
                 }
             }
-        }, 65);
+        }, intervalMs);
     }
 
-    // Hook into existing controls without breaking map_viewer.js
+    // Intercept #calculateBtn in capture phase so ONLY ONE animation runs!
     const calcBtn = document.getElementById("calculateBtn");
+    if (calcBtn) {
+        calcBtn.addEventListener("click", (ev) => {
+            const startEl = document.getElementById("startSelect");
+            const targetEl = document.getElementById("targetSelect");
+            const modeEl = document.getElementById("modeSelect");
+            if (!startEl || !targetEl || !modeEl) return;
+
+            cancelBiAnimation();
+            clearBiClasses();
+
+            if (activeAlgo === "bidirectional") {
+                ev.stopImmediatePropagation();
+                ev.preventDefault();
+                runBidirectionalExclusive();
+                return;
+            }
+
+            // Single-direction algos (array, lazy, indexed): let map_viewer.js run its animation,
+            // and update #algoLiveStats with exact algorithm stats (no #inspectorPanel overwrite!)
+            const start = Number(startEl.value);
+            const target = Number(targetEl.value);
+            if (start === target) {
+                if (liveStatsEl) liveStatsEl.innerHTML = "";
+                return;
+            }
+            const t0 = performance.now();
+            const res = RA.runAlgorithm(activeAlgo, mapData.nodes.length, adj, rev, start, target, modeEl.value, mapData.modeCoefficients, false);
+            const jsElapsedMs = performance.now() - t0;
+            renderLiveStats(res, jsElapsedMs);
+        }, true);
+    }
+
+    // Ensure reset/pause/mode/start/target cleanly cancel bidirectional timer & classes
     const resetBtn = document.getElementById("resetBtn");
     const topResetBtn = document.getElementById("topResetBtn");
     const pauseBtn = document.getElementById("pauseBtn");
@@ -154,10 +241,22 @@
     const targetEl = document.getElementById("targetSelect");
     const modeEl = document.getElementById("modeSelect");
 
-    if (calcBtn) calcBtn.addEventListener("click", () => setTimeout(() => runLiveOverlay(true), 0));
-    [resetBtn, topResetBtn].forEach((b) => b && b.addEventListener("click", () => { cancelActiveAnimation(); clearBidirectionalClasses(); }));
-    [pauseBtn, topPauseBtn].forEach((b) => b && b.addEventListener("click", () => cancelActiveAnimation()));
-    [startEl, targetEl, modeEl].forEach((el) => el && el.addEventListener("change", () => { cancelActiveAnimation(); clearBidirectionalClasses(); }));
+    [resetBtn, topResetBtn].forEach((b) => b && b.addEventListener("click", () => {
+        cancelBiAnimation();
+        clearBiClasses();
+        if (liveStatsEl) liveStatsEl.innerHTML = "";
+    }));
+    [pauseBtn, topPauseBtn].forEach((b) => b && b.addEventListener("click", cancelBiAnimation));
+    [startEl, targetEl, modeEl].forEach((el) => el && el.addEventListener("change", () => {
+        cancelBiAnimation();
+        clearBiClasses();
+        if (liveStatsEl) liveStatsEl.innerHTML = "";
+    }));
+    document.querySelectorAll(".mode-card").forEach((c) => c.addEventListener("click", () => {
+        cancelBiAnimation();
+        clearBiClasses();
+        if (liveStatsEl) liveStatsEl.innerHTML = "";
+    }));
 
     // Render Phase 6 C Benchmark Panel
     function renderBenchmarkPanel() {

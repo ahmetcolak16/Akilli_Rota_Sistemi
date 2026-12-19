@@ -9,7 +9,7 @@ cd "$ROOT_DIR"
 
 mkdir -p build/sanitizers
 
-CORE_SRCS="graph.c data.c cost.c heap.c indexed_heap.c result.c dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c"
+CORE_SRCS="graph.c data.c cost.c heap.c indexed_heap.c result.c dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c csr_graph.c route_workspace.c dijkstra_csr.c"
 TEST_SRCS="tests/test_suite.c tests/reference_oracle.c"
 
 echo "=== [1/2] ASan + UBSan build & run ==="

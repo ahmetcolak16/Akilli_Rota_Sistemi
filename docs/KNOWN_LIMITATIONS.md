@@ -5,12 +5,13 @@
 
 ## Yayını Engellemeyen Teknik Sınırlamalar
 1. **Sanitizer / Valgrind:** Windows TDM-GCC 9.2.0 ortamında ASan, UBSan ve Valgrind mevcut değildir; WSL'de Linux dağıtımı yüklü değildir. `.github/workflows/ci.yml` ve `scripts/run_sanitizers.sh` Linux/CI ortamında çalıştırılmak üzere hazırdır.
-2. **Görsel tarayıcı otomasyonu:** `Akilli_Rota_Sistemi_HTML/map_viewer.html` Node.js üzerinde **14.727** çapraz doğrulama ve sözdizimi testiyle doğrulanmış ancak başsız/gerçek tarayıcı tıklama ve ekran görüntüsü testi bu oturumda yürütülmemiştir.
-3. **CMake + TDM-GCC Türkçe yol:** `mingw32-make.exe` Türkçe karakter (`Ç`) içeren yolda kural hatası vermiştir (`CMake` yapılandırması başarılı). Doğrudan `gcc` veya ASCII bir çalışma yolu sorunsuz çalışır.
+2. **Dar ekran taşması:** Gerçek tarayıcı QA kontrolünde `1440x900` görünümü kusursuz geçmiş, `1024x900` görünümünde ise yaklaşık `31px` yatay taşma gözlemlenmiştir.
+3. **CMake + TDM-GCC Türkçe yol:** `mingw32-make.exe` Türkçe karakter (`Ç`) içeren yolda kural hatası vermektedir. Windows 8.3 kısa yol (`C:\Users\AHMETO~1\...`) veya ASCII dizin ile CMake Release derlemesi ve `ctest` (%100 geçti) sorunsuz çalışır.
 4. **Yoğun 1.000 örneklemi:** `dense_1000_p05` senaryosu yalnızca `seed=42` üzerinde `10` çiftle ölçülmüştür.
-5. **Kapsam hedefleri:** Temel algoritma ve heap modüllerinde dal yürütme %99–100 düzeyinde olsa da bazı savunma kontrolleri (`SIZE_MAX`, `INT_MAX/2`) ve terminal yazdırma fonksiyonları (`result.c`, `graph.c`) nedeniyle mutlak satır/dal-alınan yüzdeleri bazı modüllerde %95/%85 altındadır.
-6. **Lisans dosyası:** Depoda mevcut bir `LICENSE` dosyası bulunmamaktadır; kullanıcı adına yeni lisans eklenmemiştir.
+5. **Kapsam hedefleri:** Temel algoritma/CSR/heap modüllerinde dal yürütme `%98–%100` düzeyindedir; ancak bazı savunma kontrolleri (`SIZE_MAX`, `INT_MAX/2`) ve terminal yazdırma fonksiyonları (`result.c`, `graph.c`) nedeniyle bazı modüllerde satır/dal-alınan yüzdeleri `%95`/`%85` altındadır.
+6. **Lisans dosyası:** Depoda mevcut bir `LICENSE` dosyası bulunmamaktadır; lisans seçimi proje sahibine bırakılmıştır.
 
 ## Gelecekte Değerlendirilebilecek İyileştirmeler (Bu Kapsamda Uygulanmadı)
-- Linux CI ortamında ASan/UBSan/Valgrind ve gerçek tarayıcı E2E (Playwright/Puppeteer) testlerinin çalıştırılması.
+- Linux CI ortamında ASan/UBSan/Valgrind çalıştırılması.
+- `1024px` ve `768px` görünümlerdeki `31px` yatay taşmanın giderilmesi.
 - CSR oluşturulduktan sonra büyük graflarda bağlı listenin isteğe bağlı serbest bırakılması için kolaylık API'si.
