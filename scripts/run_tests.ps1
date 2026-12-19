@@ -15,7 +15,7 @@ if (-not (Test-Path $gcov)) {
     if ($cmd) { $gcov = $cmd.Source } else { throw "gcov not found" }
 }
 
-$coreSrcs = @("graph.c", "data.c", "cost.c", "heap.c", "result.c", "dijkstra_array.c", "dijkstra_heap.c")
+$coreSrcs = @("graph.c", "data.c", "cost.c", "heap.c", "indexed_heap.c", "result.c", "dijkstra_array.c", "dijkstra_heap.c", "dijkstra_indexed.c", "dijkstra_bidirectional.c")
 $testSrcs = @("tests\test_suite.c", "tests\reference_oracle.c")
 
 New-Item -ItemType Directory -Force -Path "build\tests" | Out-Null

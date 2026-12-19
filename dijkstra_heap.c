@@ -162,6 +162,8 @@ DijkstraResult dijkstraHeap(
         free(dist); free(settled); free(previous); free(prevEdge);
         return createEmptyResult(ROUTE_ALLOC_ERROR);
     }
+    result.metrics.heapPushes = 1;
+    result.metrics.maxHeapSize = 1;
 
     clock_t startTime = clock();
     int allocFailed = 0;
@@ -169,6 +171,7 @@ DijkstraResult dijkstraHeap(
 
     while (!isHeapEmpty(heap)) {
         HeapNode current = extractMin(heap);
+        result.metrics.heapPops++;
         int u = current.vertex;
 
         if (u < 0 || u >= n || !isfinite(current.distance)) {
@@ -178,11 +181,13 @@ DijkstraResult dijkstraHeap(
 
         /* Lazy deletion + dugum kesinlestirme (settled) kontrolu */
         if (settled[u] || current.distance > dist[u]) {
+            result.metrics.stalePops++;
             continue;
         }
 
         settled[u] = 1;
         result.visitedNodeCount++;
+        result.metrics.settledNodes++;
 
         if (u == target) break;
 
@@ -190,6 +195,7 @@ DijkstraResult dijkstraHeap(
         Edge* edge = graph->adjacencyList[u];
         while (edge) {
             int v = edge->destination;
+            result.metrics.inspectedEdges++;
             if (v >= 0 && v < n && !settled[v]) {
                 double cost = calculateCost(edge, mode);
 
@@ -206,9 +212,14 @@ DijkstraResult dijkstraHeap(
                                 dist[v]     = newDist;
                                 previous[v] = u;
                                 prevEdge[v] = edge;
+                                result.metrics.successfulRelaxations++;
                                 if (!insertHeap(heap, v, newDist)) {
                                     allocFailed = 1;
                                     break;
+                                }
+                                result.metrics.heapPushes++;
+                                if ((uint64_t)heap->size > result.metrics.maxHeapSize) {
+                                    result.metrics.maxHeapSize = (uint64_t)heap->size;
                                 }
                             }
                         }

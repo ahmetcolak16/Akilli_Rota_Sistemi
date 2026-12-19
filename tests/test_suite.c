@@ -14,16 +14,21 @@
 #include "route_mode.h"
 #include "dijkstra_array.h"
 #include "dijkstra_heap.h"
+#include "indexed_heap.h"
+#include "dijkstra_indexed.h"
+#include "dijkstra_bidirectional.h"
 
 #include "test_framework.h"
 #include "reference_oracle.h"
 
 TestStats g_test_stats = {0, 0};
 
-/* Plug-in algorithm registry (Phase 4 algorithms can be added directly here) */
+/* Plug-in algorithm registry (4 algorithms) */
 static const AlgorithmEntry g_algorithms[] = {
-    { "dijkstraArray", dijkstraArray },
-    { "dijkstraHeap",  dijkstraHeap  }
+    { "dijkstraArray",         dijkstraArray         },
+    { "dijkstraHeap",          dijkstraHeap          },
+    { "dijkstraIndexed",       dijkstraIndexed       },
+    { "dijkstraBidirectional", dijkstraBidirectional }
 };
 static const int g_algorithm_count = (int)(sizeof(g_algorithms) / sizeof(g_algorithms[0]));
 
@@ -256,6 +261,55 @@ static void test_group_heap(void) {
     T_CHECK(empty.vertex == -1 && empty.distance == DBL_MAX, "empty extract sentinel");
 
     freeHeap(h);
+
+    /* Dedicated IndexedMinHeap tests */
+    T_CHECK(createIndexedMinHeap(0) == NULL, "iheap cap 0");
+    T_CHECK(createIndexedMinHeap(-2) == NULL, "iheap cap -2");
+    T_CHECK(isIndexedHeapEmpty(NULL) == 1, "iheap empty NULL");
+    T_CHECK(indexedHeapValidateInvariants(NULL) == 0, "iheap invariants NULL");
+    freeIndexedMinHeap(NULL);
+
+    IndexedMinHeap* ih = createIndexedMinHeap(16);
+    T_CHECK(ih != NULL && isIndexedHeapEmpty(ih) == 1, "iheap created");
+    T_CHECK(indexedHeapPeekMin(ih).vertex == -1, "iheap peek empty");
+    T_CHECK(indexedHeapExtractMin(ih).vertex == -1, "iheap extract empty");
+    T_CHECK(indexedHeapInsert(ih, -1, 1.0) == 0, "iheap insert neg vertex");
+    T_CHECK(indexedHeapInsert(ih, 16, 1.0) == 0, "iheap insert oob vertex");
+    T_CHECK(indexedHeapInsert(ih, 0, NAN) == 0, "iheap insert NaN");
+    T_CHECK(indexedHeapInsert(ih, 0, 10.0) == 1, "iheap insert 0");
+    T_CHECK(indexedHeapInsert(ih, 0, 5.0) == 0, "iheap reject duplicate insert");
+    T_CHECK(indexedHeapContains(ih, 0) == 1 && indexedHeapContains(ih, 1) == 0, "iheap contains");
+    T_CHECK(indexedHeapDecreaseKey(ih, 0, 12.0) == 0, "iheap reject increase");
+    T_CHECK(indexedHeapDecreaseKey(ih, 0, 10.0) == 0, "iheap reject equal decrease");
+    T_CHECK(indexedHeapDecreaseKey(ih, 0, 2.0) == 1, "iheap decrease-key succeeds");
+    T_CHECK(indexedHeapPeekMin(ih).distance == 2.0, "iheap peek after decrease-key");
+    T_CHECK(indexedHeapValidateInvariants(ih) == 1, "iheap invariants after decrease-key");
+    T_CHECK(indexedHeapPushOrDecrease(ih, 0, 1.0) == 2, "iheap pushOrDecrease decrease");
+    T_CHECK(indexedHeapPushOrDecrease(ih, 1, 1.0) == 1, "iheap pushOrDecrease equal priority insert");
+    T_CHECK(indexedHeapPushOrDecrease(ih, 1, 5.0) == 0, "iheap pushOrDecrease no-op");
+
+    for (int i = 2; i < 16; i++) {
+        T_CHECK(indexedHeapInsert(ih, i, (double)(20 - i)) == 1, "iheap fill to capacity");
+    }
+    T_CHECK(ih->size == 16 && indexedHeapValidateInvariants(ih) == 1, "iheap full invariants");
+    double last = -1.0;
+    while (!isIndexedHeapEmpty(ih)) {
+        IndexedHeapNode mn = indexedHeapExtractMin(ih);
+        T_CHECK(mn.distance >= last && indexedHeapValidateInvariants(ih) == 1, "iheap sorted extract + invariant");
+        last = mn.distance;
+    }
+    freeIndexedMinHeap(ih);
+
+    /* Check maxHeapSize <= V for Indexed Dijkstra on a parallel-edge graph */
+    Graph* pg = createGraph(5);
+    for (int k = 0; k < 20; k++) {
+        addUndirectedEdge(pg, k % 5, (k + 1) % 5, 1.0 + k * 0.5, 50.0, 0.2, 0, 0.1, 5.0);
+    }
+    DijkstraResult ir = dijkstraIndexed(pg, 0, 4, FASTEST);
+    T_CHECK(ir.status == ROUTE_OK && ir.metrics.maxHeapSize <= 5, "indexed dijkstra maxHeapSize <= V");
+    freeResult(&ir);
+    freeGraph(pg);
+
     print_group_summary("3. Heap ops", bp, bf);
 }
 
@@ -408,6 +462,47 @@ static void test_group_dijkstra_deterministic(void) {
             freeResult(&r);
         }
         freeGraph(g);
+    }
+
+    /* 4g. Mandatory Bidirectional regression: first meeting node is NOT optimal!
+     * Path A (meets first at node 1): 0 -> 1 (cost ~26) -> 4 (cost ~26) => total ~52
+     * Path B (optimal via 2,3):       0 -> 2 (cost ~16) -> 3 (cost ~16) -> 4 (cost ~16) => total ~48
+     * Stopping at first meeting node (1) would return ~52 instead of ~48!
+     */
+    {
+        Graph* g = createGraph(5);
+        addUndirectedEdge(g, 0, 1, 2.0, 60.0, 0.0, 1, 0.0, 0.0); /* 16 + 4 = 20 */
+        addUndirectedEdge(g, 1, 4, 2.0, 60.0, 0.0, 1, 0.0, 0.0); /* 16 + 4 = 20 -> total 40 */
+        addUndirectedEdge(g, 0, 2, 1.5, 60.0, 0.0, 0, 0.0, 0.0); /* 12 */
+        addUndirectedEdge(g, 2, 3, 1.5, 60.0, 0.0, 0, 0.0, 0.0); /* 12 */
+        addUndirectedEdge(g, 3, 4, 1.5, 60.0, 0.0, 0, 0.0, 0.0); /* 12 -> total 36 */
+
+        ReferenceOracle* o = buildReferenceOracle(g, FASTEST);
+        double expCost = queryReferenceOracle(o, 0, 4); /* 36.0 */
+        DijkstraResult rb = dijkstraBidirectional(g, 0, 4, FASTEST);
+        T_CHECK(t_approx_eq(expCost, 36.0, 1e-9), "first-meet test oracle == 36.0");
+        T_CHECK(validate_route(g, &rb, 0, 4, FASTEST, expCost), "bidirectional does not stop at suboptimal first meet");
+        T_CHECK(rb.pathLength == 4 && rb.path[1] == 2 && rb.path[2] == 3, "bidirectional picks optimal 0-2-3-4");
+        freeResult(&rb);
+        freeReferenceOracle(o);
+        freeGraph(g);
+    }
+
+    /* 4h. Bidirectional long linear chain (100 nodes) + asymmetric directed graph */
+    {
+        Graph* lg = createGraph(100);
+        for (int i = 0; i < 99; i++) {
+            addEdge(lg, i, i + 1, 1.0 + (i % 5) * 0.5, 60.0, 0.1, 0, 0.05, 5.0);
+        }
+        DijkstraResult ra = dijkstraArray(lg, 0, 99, FASTEST);
+        DijkstraResult ri = dijkstraIndexed(lg, 0, 99, FASTEST);
+        DijkstraResult rb = dijkstraBidirectional(lg, 0, 99, FASTEST);
+        DijkstraResult rrev = dijkstraBidirectional(lg, 99, 0, FASTEST);
+        T_CHECK(ra.status == ROUTE_OK && ri.status == ROUTE_OK && rb.status == ROUTE_OK, "long chain OK");
+        T_CHECK(t_approx_eq(ra.totalCost, rb.totalCost, 1e-8) && rb.pathLength == 100, "long chain cost & len");
+        T_CHECK(rrev.status == ROUTE_UNREACHABLE && rrev.path == NULL, "long chain reverse unreachable");
+        freeResult(&ra); freeResult(&ri); freeResult(&rb); freeResult(&rrev);
+        freeGraph(lg);
     }
 
     print_group_summary("4. Dijkstra determ.", bp, bf);

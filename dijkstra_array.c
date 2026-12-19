@@ -174,6 +174,7 @@ DijkstraResult dijkstraArray(
 
         visited[u] = 1;
         result.visitedNodeCount++;
+        result.metrics.settledNodes++;
 
         if (u == target) break;
 
@@ -181,6 +182,7 @@ DijkstraResult dijkstraArray(
         Edge* edge = graph->adjacencyList[u];
         while (edge) {
             int v = edge->destination;
+            result.metrics.inspectedEdges++;
             if (v >= 0 && v < n && !visited[v]) {
                 double cost = calculateCost(edge, mode);
 
@@ -197,6 +199,7 @@ DijkstraResult dijkstraArray(
                                 dist[v]     = newDist;
                                 previous[v] = u;
                                 prevEdge[v] = edge;
+                                result.metrics.successfulRelaxations++;
                             }
                         }
                     }

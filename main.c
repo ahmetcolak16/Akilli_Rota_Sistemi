@@ -5,6 +5,8 @@
 #include "data.h"
 #include "dijkstra_array.h"
 #include "dijkstra_heap.h"
+#include "dijkstra_indexed.h"
+#include "dijkstra_bidirectional.h"
 #include "result.h"
 #include "route_mode.h"
 #include "cost.h"
@@ -82,13 +84,19 @@ static void runRouteComparison(Graph* graph, int start, int target, RouteMode mo
 
     DijkstraResult arrayResult = dijkstraArray(graph, start, target, mode);
     DijkstraResult heapResult = dijkstraHeap(graph, start, target, mode);
+    DijkstraResult indexedResult = dijkstraIndexed(graph, start, target, mode);
+    DijkstraResult biResult = dijkstraBidirectional(graph, start, target, mode);
 
     printResult(arrayResult, "Dizi Tabanli Dijkstra");
-    printResult(heapResult, "Heap Tabanli Dijkstra");
+    printResult(heapResult, "Heap Tabanli Dijkstra (Lazy Deletion)");
+    printResult(indexedResult, "Indexed Min-Heap Dijkstra (Decrease-Key)");
+    printResult(biResult, "Bidirectional Dijkstra");
     compareResults(arrayResult, heapResult);
 
     freeResult(&arrayResult);
     freeResult(&heapResult);
+    freeResult(&indexedResult);
+    freeResult(&biResult);
 }
 
 static void runRouteMenu(Graph* graph) {

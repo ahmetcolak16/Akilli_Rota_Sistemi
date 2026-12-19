@@ -18,6 +18,14 @@ DijkstraResult createEmptyResult(RouteStatus status) {
     result.visitedNodeCount = 0;
     result.relaxationCount  = 0;
     result.executionTimeMs  = 0.0;
+    result.metrics.settledNodes          = 0;
+    result.metrics.inspectedEdges        = 0;
+    result.metrics.successfulRelaxations = 0;
+    result.metrics.heapPushes            = 0;
+    result.metrics.heapPops              = 0;
+    result.metrics.stalePops             = 0;
+    result.metrics.decreaseKeys          = 0;
+    result.metrics.maxHeapSize           = 0;
     return result;
 }
 
