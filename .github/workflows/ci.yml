@@ -86,13 +86,18 @@ jobs:
       - name: Build with gcov and run suite
         run: |
           mkdir -p build-cov
+          CORE_SRCS="graph.c data.c cost.c heap.c indexed_heap.c result.c dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c csr_graph.c route_workspace.c dijkstra_csr.c"
+          OBJS=""
+          for src in $CORE_SRCS; do
+            base="${src%.c}"
+            gcc -std=c99 -O0 -g --coverage -I. -c "$src" -o "build-cov/${base}.o"
+            OBJS="$OBJS build-cov/${base}.o"
+          done
           gcc -std=c99 -O0 -g --coverage -I. -Itests \
-            tests/test_suite.c tests/reference_oracle.c \
-            graph.c data.c cost.c heap.c indexed_heap.c result.c \
-            dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c \
-            csr_graph.c route_workspace.c dijkstra_csr.c \
+            tests/test_suite.c tests/reference_oracle.c $OBJS \
             -o build-cov/test_cov -lm
           ./build-cov/test_cov
-          gcov -b graph.c data.c cost.c heap.c indexed_heap.c result.c \
-            dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c \
-            csr_graph.c route_workspace.c dijkstra_csr.c
+          for src in $CORE_SRCS; do
+            base="${src%.c}"
+            gcov -b -o "build-cov/${base}.gcno" "$src"
+          done
