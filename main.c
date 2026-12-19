@@ -7,6 +7,9 @@
 #include "dijkstra_heap.h"
 #include "dijkstra_indexed.h"
 #include "dijkstra_bidirectional.h"
+#include "csr_graph.h"
+#include "route_workspace.h"
+#include "dijkstra_csr.h"
 #include "result.h"
 #include "route_mode.h"
 #include "cost.h"
@@ -75,17 +78,29 @@ static void printMainMenu(void) {
     printf("0. Cikis\n");
 }
 
-static void runRouteComparison(Graph* graph, int start, int target, RouteMode mode) {
+static void runRouteComparison(
+    Graph* graph,
+    const CSRGraph* csr,
+    RouteWorkspace* ws,
+    int start,
+    int target,
+    RouteMode mode
+) {
     printf("\n========================================\n");
     printf("%s\n", getRouteModeName(mode));
     printf("Baslangic: %s\n", getLocationName(start));
     printf("Hedef    : %s\n", getLocationName(target));
     printf("========================================\n");
 
-    DijkstraResult arrayResult = dijkstraArray(graph, start, target, mode);
-    DijkstraResult heapResult = dijkstraHeap(graph, start, target, mode);
-    DijkstraResult indexedResult = dijkstraIndexed(graph, start, target, mode);
-    DijkstraResult biResult = dijkstraBidirectional(graph, start, target, mode);
+    int useOptimized = (csr != NULL && ws != NULL && isCSRGraphValid(csr, graph));
+    DijkstraResult arrayResult   = useOptimized ? dijkstraArrayCSR(csr, ws, start, target, mode)
+                                                : dijkstraArray(graph, start, target, mode);
+    DijkstraResult heapResult    = useOptimized ? dijkstraHeapCSR(csr, ws, start, target, mode)
+                                                : dijkstraHeap(graph, start, target, mode);
+    DijkstraResult indexedResult = useOptimized ? dijkstraIndexedCSR(csr, ws, start, target, mode)
+                                                : dijkstraIndexed(graph, start, target, mode);
+    DijkstraResult biResult      = useOptimized ? dijkstraBidirectionalCSR(csr, ws, start, target, mode)
+                                                : dijkstraBidirectional(graph, start, target, mode);
 
     printResult(arrayResult, "Dizi Tabanli Dijkstra");
     printResult(heapResult, "Heap Tabanli Dijkstra (Lazy Deletion)");
@@ -99,7 +114,7 @@ static void runRouteComparison(Graph* graph, int start, int target, RouteMode mo
     freeResult(&biResult);
 }
 
-static void runRouteMenu(Graph* graph) {
+static void runRouteMenu(Graph* graph, const CSRGraph* csr, RouteWorkspace* ws) {
     int start = 0;
     int target = 34;
 
@@ -121,9 +136,9 @@ static void runRouteMenu(Graph* graph) {
 
     printf("\nSecilen rota: %s -> %s\n", getLocationName(start), getLocationName(target));
 
-    runRouteComparison(graph, start, target, FASTEST);
-    runRouteComparison(graph, start, target, ECONOMICAL);
-    runRouteComparison(graph, start, target, SAFEST);
+    runRouteComparison(graph, csr, ws, start, target, FASTEST);
+    runRouteComparison(graph, csr, ws, start, target, ECONOMICAL);
+    runRouteComparison(graph, csr, ws, start, target, SAFEST);
 }
 
 int main(void) {
@@ -138,10 +153,18 @@ int main(void) {
 
     loadSampleMap(graph);
 
+    /* Optimize edilmis CSR (3 mod + ters CSR) ve yeniden kullanilabilir calisma bellegi */
+    CSRGraph* csr = buildCSRGraph(graph, 7, 1);
+    RouteWorkspace* ws = createRouteWorkspace(VERTEX_COUNT);
+
     printf("Akilli Rota Sistemi\n");
     printf("========================================\n\n");
 
-    printf("Ornek harita yuklendi.\n");
+    if (csr != NULL && ws != NULL) {
+        printf("Ornek harita ve optimize CSR/Workspace altyapisi yuklendi.\n");
+    } else {
+        printf("Ornek harita yuklendi (bagli liste yedek yolu aktif).\n");
+    }
 
     while (isRunning) {
         printMainMenu();
@@ -155,7 +178,7 @@ int main(void) {
 
         switch (choice) {
             case 1:
-                runRouteMenu(graph);
+                runRouteMenu(graph, csr, ws);
                 break;
             case 2:
                 printGraph(graph);
@@ -178,6 +201,8 @@ int main(void) {
         }
     }
 
+    freeRouteWorkspace(ws);
+    freeCSRGraph(csr);
     freeGraph(graph);
 
     return EXIT_SUCCESS;

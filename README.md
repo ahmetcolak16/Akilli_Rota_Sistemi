@@ -1,80 +1,93 @@
-# Akilli Rota Simulasyonu
+# Akıllı Rota Sistemi
 
-Proje GitHub Link: https://github.com/ahmetcolak16/Akilli_Rota_Sistemi
+Proje GitHub Linki: https://github.com/ahmetcolak16/Akilli_Rota_Sistemi
 
-Bu proje, sehir ici rota planlama problemini graf veri yapisi ve Dijkstra algoritmasi kullanarak cozen bir veri yapilari donem projesidir.
+Bu proje, şehir içi rota planlama problemini graf veri yapısı ve dört farklı Dijkstra yaklaşımıyla çözen C99 tabanlı bir veri yapıları projesidir. Ankara'yı temsil eden **35 düğüm ve 80 yönsüz (160 yönlü) kenarlı** harita ve üç rota modu (`FASTEST`, `ECONOMICAL`, `SAFEST`) korunarak doğruluk, bellek güvenliği, test edilebilirlik, performans ve görselleştirme açısından geliştirilmiştir.
 
-Projede Ankara benzeri bir sehir agi dugumler ve yollar seklinde modellenmistir. Kullanici baslangic ve hedef noktasi secerek farkli rota modlarina gore en uygun rotayi hesaplayabilir.
+## Algoritmalar ve Teorik Karmaşıklık
 
-## Kullanilan Veri Yapilari
+| Algoritma | Modül | En Kötü Zaman ($V \ge 2$) | Ek Çalışma Belleği | Öne Çıktığı Koşul |
+| --- | --- | --- | --- | --- |
+| Dizi Tabanlı Dijkstra | `dijkstra_array.c` | $O(V^2 + E)$ | $O(V)$ | Küçük graflar |
+| Min-Heap Dijkstra (Lazy Deletion) | `dijkstra_heap.c` | $O(V + E \log(E+1))$ | $O(V + E)$ | 1B zincir gibi düşük decrease-key ihtiyacı |
+| Indexed Min-Heap Dijkstra (Decrease-Key) | `dijkstra_indexed.c`, `indexed_heap.c` | $O((V + E) \log V)$ | $O(V)$ | Sınırlı heap belleği ($\le V$), bağlantısız sorgular |
+| Çift Yönlü (Bidirectional) Dijkstra | `dijkstra_bidirectional.c` | $O((V + E) \log V)$ | $O(V)$ (+ ters graf $O(V+E)$) | Tekrarlı sorgularda büyük seyrek ve yoğun graflar |
 
-- Graf
-- Bagli liste
-- Dizi
-- Min-Heap
-- Oncelikli kuyruk mantigi
+- **CSR + Önceden Hesaplanmış Maliyetler (`csr_graph.h/.c`):** Toplam saklama $O(V + E)$; üç rota modu için ön hesaplama ek maliyeti $O(E)$; ters CSR `revEdgeIndex` ile kenar özelliklerini kopyalamaz.
+- **Yeniden Kullanılabilir Çalışma Belleği (`route_workspace.h/.c`):** `uint32_t` generation counter ile çoğu sorguda $O(1)$ mantıksal sıfırlama (`2^{32}` taşmada güvenli `memset`).
+- **Terminal uygulaması (`main.c`):** Başlangıçta `CSRGraph` (3 mod + ters CSR) ve `RouteWorkspace` oluşturur; dört algoritmayı optimize edilmiş CSR yoluyla çalıştırır ve çıkışta tüm kaynakları serbest bırakır.
 
-## Kullanilan Algoritmalar
+## Performans Özeti (Aşama 6 — Bilimsel Benchmark)
 
-- Dizi tabanli Dijkstra
-- Heap tabanli Dijkstra
+Ortam: **Intel i5-12450H · 8 GB RAM · Windows 11 · `gcc.exe (tdm64-1) 9.2.0` · `-std=c99 -O2` · `QueryPerformanceCounter` · `seed=42`, `FASTEST`**.  
+Değerler **sıcak sorgu** (hazırlanmış `CSR + RouteWorkspace`, hazırlama maliyeti **hariç**) ortalama/medyan süreleridir; ayrıntılı soğuk/sıcak, başabaş ve bellek verileri [`docs/performance/BENCHMARK_REPORT.md`](docs/performance/BENCHMARK_REPORT.md) dosyasındadır.
 
-## Rota Modlari
+| Senaryo | V | dirE | CSR Build (ms) | Array (ms) | Lazy Heap (ms) | Indexed Heap (ms) | Bidirectional (ms) | Başabaş Sorgu (Bi) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ankara_35` | 35 | 160 | 0.0524 | 0.0020 | 0.0012 | 0.0013 | **0.0010** | 3 |
+| `sparse_1000` | 1.000 | 5.998 | 1.3880 | 0.9440 | 0.1500 | 0.1371 | **0.0268** | 2 |
+| `sparse_10000` | 10.000 | 59.998 | 15.8064 | 109.7757 | 2.2126 | 2.1718 | **0.1994** | 1 |
+| `dense_500_p05` | 500 | 125.628 | 43.4609 | 1.3546 | 0.9936 | 1.0262 | **0.3466** | 1 |
+| `dense_1000_p05`* | 1.000 | 500.140 | 262.1050 | 3.4037 | 3.5166 | 3.6909 | **0.7973** | 2 |
 
-- En hizli rota
-- En guvenli rota
-- En ekonomik rota
+*\*`dense_1000_p05` sınırlı örneklem (`seed=42`, 10 çift) ile ölçülmüştür.*
 
-## Performans Testi
+## Derleme ve Çalıştırma
 
-Bu projede 35 dugumlu sehir grafi demo amaciyla kullanilmistir. Algoritmalar arasindaki performans farkini daha net gozlemlemek icin ayrica 100, 500, 1000 ve 10000 dugumlu yapay bagli graf testleri olusturulmustur.
-
-Performans testi bolumunde 35, 100, 500, 1000 ve 10000 dugumlu bagli yapay graflar olusturulur. 35 dugumlu graf gercekci demo senaryosu icin, daha buyuk graflar ise dizi tabanli Dijkstra ile heap tabanli Dijkstra algoritmalarinin performans farkini gostermek icin kullanilir.
-
-Performans testi menuden calistirilabilir. Testte dizi tabanli Dijkstra ve heap tabanli Dijkstra ayni baslangic ve hedef dugumleri uzerinde karsilastirilir.
-
-Performans testi ciktisinda verilen sureler, tek calistirma suresi degil; her algoritmanin belirli tekrar sayisi kadar calistirilmasi sonucunda elde edilen ortalama suredir. Bu yontem, kucuk graf boyutlarinda olcum hassasiyetini artirmak icin tercih edilmistir.
-
-35 dugumlu demo grafinda tek calistirma sureleri cok dusuk cikabildigi icin algoritma performans karsilastirmasi ayri performans testi modulunde coklu tekrar yontemiyle yapilmistir.
-
-Ornek performans testi ciktisi:
-
-```text
-================================================================================================================
-                                      PERFORMANS TESTI SONUCLARI
-================================================================================================================
-Not:
-- Sureler milisaniye cinsinden ortalama calisma suresidir.
-- Her algoritma belirtilen tekrar sayisi kadar calistirilmis ve ortalama deger hesaplanmistir.
-- 35 dugumlu graf demo boyutunu, buyuk graflar performans karsilastirmasini temsil eder.
-
-----------------------------------------------------------------------------------------------------------------
- Dugum Sayisi | Ek Kenar Sayisi | Tekrar | Dizi Ort. Sure (ms) | Heap Ort. Sure (ms) | Daha Hizli Yontem
-----------------------------------------------------------------------------------------------------------------
-           35 |             105 |  20000 |           0.00684248 |           0.00578579 | Heap
-          100 |             300 |  10000 |           0.02114386 |           0.01284398 | Heap
-          500 |            1500 |   3000 |           0.32988130 |           0.08303600 | Heap
-         1000 |            3000 |   1000 |           0.83865190 |           0.14917050 | Heap
-        10000 |           30000 |     30 |         241.33068667 |           5.20439000 | Heap
-----------------------------------------------------------------------------------------------------------------
-
-GENEL YORUM:
-- Kucuk graflarda dizi ve heap tabanli Dijkstra arasindaki fark daha sinirlidir.
-- Dugum sayisi arttikca heap tabanli Dijkstra belirgin sekilde daha avantajli hale gelmistir.
-- Bu sonuc, dizi tabanli Dijkstra'nin O(V^2), heap tabanli Dijkstra'nin ise seyrek graflarda
-  yaklasik O(V log V) davranis gostermesiyle uyumludur.
-
-================================================================================================================
-```
-
-## Calistirma
-
-C projesi Dev-C++ veya GCC ile derlenebilir.
-
-Ornek:
+### CMake (önerilen, taşınabilir)
 
 ```bash
-gcc main.c graph.c data.c cost.c dijkstra_array.c dijkstra_heap.c heap.c result.c performance_test.c -o akilli_rota
-
-./akilli_rota
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
+
+Çok yapılandırmalı derleyicilerde (ör. MSVC):
+
+```bash
+cmake -S . -B build -DAKILLI_ROTA_BUILD_TESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+> Not: Windows TDM-GCC `mingw32-make` aracı, Türkçe karakter içeren dosya yollarında kural hatası verebilir; doğrudan `gcc` veya ASCII bir dizin üzerinden CMake kullanımı önerilir.
+
+### Doğrudan GCC ile
+
+```bash
+gcc -std=c99 -O2 -Wall -Wextra -Wpedantic \
+  main.c performance_test.c graph.c data.c cost.c heap.c indexed_heap.c result.c \
+  dijkstra_array.c dijkstra_heap.c dijkstra_indexed.c dijkstra_bidirectional.c \
+  csr_graph.c route_workspace.c dijkstra_csr.c -o akilli_rota -lm
+```
+
+## Testler
+
+- **C test paketi, OOM taraması ve `gcov`:** `powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1`
+- **C–JS çapraz doğrulama (14.700 karşılaştırma + 27 regresyon):** `node tests\test_js_cross_validation.js`
+- **Linux/CI Sanitizer (ASan/UBSan/Valgrind):** `bash scripts/run_sanitizers.sh`
+- **JS veri senkronizasyonu (`data.c` → `generated_data.js`):** `python scripts/export_js_data.py`
+
+## HTML Görselleştirici
+
+Sunucu gerektirmeden doğrudan tarayıcıda açılabilir:
+
+- `Akilli_Rota_Sistemi_HTML/map_viewer.html`
+
+Dört gerçek JavaScript algoritması, iki renkli çift yönlü arama animasyonu, iptal korumalı zamanlayıcı ve Aşama 6 C benchmark karşılaştırma paneli içerir.
+
+## Dokümantasyon
+
+- [Nihai Geliştirme Raporu](docs/FINAL_REPORT.md)
+- [Bilinen Sınırlamalar](docs/KNOWN_LIMITATIONS.md)
+- [Yayın Hazırlığı](docs/RELEASE_READINESS.md)
+- [Değişiklik Günlüğü](CHANGELOG.md)
+- [Test Stratejisi](docs/testing/TEST_STRATEGY.md) · [Test Sonuçları](docs/testing/TEST_RESULTS.md) · [Kapsam](docs/testing/COVERAGE_REPORT.md) · [Bellek Güvenliği](docs/testing/MEMORY_SAFETY.md)
+- [Algoritma Mimarisi](docs/architecture/ALGORITHM_METRICS.md) · [CSR Graf](docs/architecture/GRAPH_REPRESENTATION.md) · [Workspace](docs/architecture/WORKSPACE_MANAGEMENT.md)
+- [Benchmark Raporu](docs/performance/BENCHMARK_REPORT.md) · [Metodoloji](docs/performance/BENCHMARK_METHODOLOGY.md) · [Optimizasyon Deneyleri](docs/performance/OPTIMIZATION_EXPERIMENTS.md)
+
+## Bilinen Sınırlamalar
+
+- Windows TDM-GCC 9.2.0 ortamında ASan/UBSan/Valgrind çalıştırılamamıştır (`.github/workflows/ci.yml` ve `scripts/run_sanitizers.sh` Linux/CI için hazırdır).
+- `map_viewer.html` için otomatik tarayıcı tıklama / ekran görüntüsü testi bu ortamda yapılmamıştır; Node.js üzerinde 14.727 test ve `node --check` ile doğrulanmıştır.
+- Depoda mevcut bir lisans dosyası bulunmamaktadır (yeni lisans eklenmemiştir).
