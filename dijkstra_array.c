@@ -31,7 +31,7 @@ static int findMinDistVertex(const double* dist, const int* visited, int vertexC
     return minIndex;
 }
 
-static int reconstructPathAndMetrics(
+static RouteStatus reconstructPathAndMetrics(
     int start,
     int target,
     int n,
@@ -43,16 +43,16 @@ static int reconstructPathAndMetrics(
         result->path = (int*)malloc(sizeof(int));
         if (!result->path) {
             result->pathLength = 0;
-            return 0;
+            return ROUTE_ALLOC_ERROR;
         }
         result->path[0] = start;
         result->pathLength = 1;
-        return 1;
+        return ROUTE_OK;
     }
 
     int* tempPath = (int*)malloc((size_t)n * sizeof(int));
     if (!tempPath) {
-        return 0;
+        return ROUTE_ALLOC_ERROR;
     }
 
     int tempLen = 0;
@@ -61,7 +61,7 @@ static int reconstructPathAndMetrics(
         if (current < 0 || current >= n || tempLen >= n) {
             /* Dongu veya sinir asimi korumasi */
             free(tempPath);
-            return 0;
+            return ROUTE_ALLOC_ERROR;
         }
         tempPath[tempLen++] = current;
         if (current == start) {
@@ -72,13 +72,13 @@ static int reconstructPathAndMetrics(
 
     if (tempLen == 0 || tempPath[tempLen - 1] != start) {
         free(tempPath);
-        return 0;
+        return ROUTE_ALLOC_ERROR;
     }
 
     int* finalPath = (int*)malloc((size_t)tempLen * sizeof(int));
     if (!finalPath) {
         free(tempPath);
-        return 0;
+        return ROUTE_ALLOC_ERROR;
     }
 
     for (int i = 0; i < tempLen; i++) {
@@ -96,17 +96,17 @@ static int reconstructPathAndMetrics(
         Edge* e = prevEdge[to];
         if (!e) {
             free(finalPath);
-            return 0;
+            return ROUTE_ALLOC_ERROR;
         }
         double edgeTime = calculateBaseTime(e);
         if (edgeTime == DBL_MAX) {
             free(finalPath);
-            return 0;
+            return ROUTE_OVERFLOW;
         }
         double edgeFuel = (e->distance * e->fuelConsumption) / 100.0;
         if (!isfinite(edgeFuel) || edgeFuel < 0.0) {
             free(finalPath);
-            return 0;
+            return ROUTE_OVERFLOW;
         }
         totalDistance += e->distance;
         estimatedTime += edgeTime;
@@ -115,7 +115,7 @@ static int reconstructPathAndMetrics(
 
     if (!isfinite(totalDistance) || !isfinite(estimatedTime) || !isfinite(totalFuel)) {
         free(finalPath);
-        return 0;
+        return ROUTE_OVERFLOW;
     }
 
     result->path = finalPath;
@@ -123,7 +123,7 @@ static int reconstructPathAndMetrics(
     result->totalDistance = totalDistance;
     result->estimatedTime = estimatedTime;
     result->totalFuel = totalFuel;
-    return 1;
+    return ROUTE_OK;
 }
 
 DijkstraResult dijkstraArray(
@@ -227,11 +227,12 @@ DijkstraResult dijkstraArray(
     result.totalCost = dist[target];
     result.executionTimeMs = elapsedMs;
 
-    if (!reconstructPathAndMetrics(start, target, n, previous, prevEdge, &result)) {
+    RouteStatus recStatus = reconstructPathAndMetrics(start, target, n, previous, prevEdge, &result);
+    if (recStatus != ROUTE_OK) {
         int vis = result.visitedNodeCount;
         int rel = result.relaxationCount;
         free(dist); free(visited); free(previous); free(prevEdge);
-        result = createEmptyResult(ROUTE_ALLOC_ERROR);
+        result = createEmptyResult(recStatus);
         result.visitedNodeCount = vis;
         result.relaxationCount = rel;
         result.executionTimeMs = elapsedMs;
